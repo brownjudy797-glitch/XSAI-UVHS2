@@ -1,0 +1,26 @@
+{
+  "platform": "generic",
+  "isa": "rv64imafdc",
+  "abi": "lp64d",
+  "firmware": "FW_JUMP",
+  "fw_text_start": "0x80000000",
+  "fw_jump_addr": "0x80200000",
+  "fw_jump_fdt_addr": "0x88000000",
+  "hart_ids": [
+    0,
+    1
+  ],
+  "hart_count_source": "generic platform parses enabled CPU nodes from FDT, not a fabricated NUM_CORES make option",
+  "boot_hart_selection": "OpenSBI fw_jump uses boot lottery; either hart may cold-boot Linux",
+  "secondary_hart_entry": "Both harts enter the same OpenSBI firmware with distinct a0; OpenSBI HSM parks and starts secondary, not two direct Linux jumps",
+  "required_config": [
+    "CONFIG_PLATFORM_GENERIC=y",
+    "CONFIG_FDT_IPI_MSWI=y",
+    "CONFIG_IPI_MSWI=y",
+    "CONFIG_FDT_TIMER_MTIMER=y",
+    "CONFIG_TIMER_MTIMER=y",
+    "CONFIG_FDT_IRQCHIP_PLIC=y",
+    "CONFIG_FDT_SERIAL_XILINX_UARTLITE=y"
+  ],
+  "board_boot_verified": false
+}

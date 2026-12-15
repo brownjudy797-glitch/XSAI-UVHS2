@@ -1,0 +1,30 @@
+[
+  {
+    "file": "bootram.bin.dma.bin",
+    "target": "control",
+    "address": "0x10000000",
+    "size": 65536,
+    "sha256": "ab3b6325437348e8288518fe1bfe49a412e8f7d047a398216442ec13808e7cfd"
+  },
+  {
+    "file": "fw_jump.bin.dma.bin",
+    "target": "loader",
+    "address": "0x80000000",
+    "size": 273472,
+    "sha256": "8b448a869f10ae35e5a1c35d69d54a0f017041b6cfaf7fa181d5bd0a6705ee96"
+  },
+  {
+    "file": "Image.dma.bin",
+    "target": "loader",
+    "address": "0x80200000",
+    "size": 49160704,
+    "sha256": "d7aec49e15b7ea40668010ec9bca3ca7d3b25a79a85a68f931de02d82619800b"
+  },
+  {
+    "file": "airan.dtb.dma.bin",
+    "target": "loader",
+    "address": "0x88000000",
+    "size": 3392,
+    "sha256": "0253d54d8852b9e4355498cef1000126e15899f01ba4469e2ba7ba4a733a6e76"
+  }
+]

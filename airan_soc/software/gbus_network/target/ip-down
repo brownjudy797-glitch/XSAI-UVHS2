@@ -1,0 +1,6 @@
+#!/bin/sh
+if [ -s /run/gbus-dropbear.pid ]; then
+ read pid < /run/gbus-dropbear.pid
+ case "$pid" in *[!0-9]*|'') exit 1;; esac
+ [ "$(readlink /proc/$pid/exe)" = /opt/serial-ssh/bin/dropbear ] && kill "$pid"
+fi

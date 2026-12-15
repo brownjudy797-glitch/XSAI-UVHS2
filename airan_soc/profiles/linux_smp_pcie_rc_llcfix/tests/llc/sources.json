@@ -1,0 +1,27 @@
+{
+  "SRAMTemplate_584.sv": {
+    "source": "/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/fpga_rtl/rtl/SRAMTemplate_584.sv",
+    "source_sha256": "452b056c63b3223e73cc1c016aaad984cf9e4a877ec400a8437390f530eed61b",
+    "candidate_sha256": "ee89ea9076b928af95964375449af202f29c759ba7988dff85a23b99d39b31ef"
+  },
+  "SRAMTemplate_585.sv": {
+    "source": "/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/fpga_rtl/rtl/SRAMTemplate_585.sv",
+    "source_sha256": "e7a2cfb2b9649ea5488bd70f45ff78b8fcb7166e5520ee803095eb64c89a5c1b",
+    "candidate_sha256": "b4f61b4ff1d1f43923d3ecaebd6a067c064e0a5ea0737813261f1d5073de414f"
+  },
+  "SRAMTemplate_590.sv": {
+    "source": "/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/fpga_rtl/rtl/SRAMTemplate_590.sv",
+    "source_sha256": "24588fdd786e6ff29b17664171e4b9307fcb7057d279ed86e06a44097028ef0b",
+    "candidate_sha256": "dad0101f13c06aef1543784b52edc18b6be5012dadfe6e8250fafd55fb3b8e53"
+  },
+  "SRAMTemplate_591.sv": {
+    "source": "/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/fpga_rtl/rtl/SRAMTemplate_591.sv",
+    "source_sha256": "0ae12ff3b6a0ef5b84381a92697b87aa8904f0aa3c9fa3ca00561ed8ad277006",
+    "candidate_sha256": "64753c0b4f9ce32e7bf21e4726bb4dcab310ab5ebd190d559752782f77538b45"
+  },
+  "SRAMTemplate_596.sv": {
+    "source": "/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/fpga_rtl/rtl/SRAMTemplate_596.sv",
+    "source_sha256": "49c10089205f398edd8e7d5a0cc59d13a2c1053640089e076cd5c13ee04cb59b",
+    "candidate_sha256": "bf308716d73d2db82b04fbc93e811792ebfb08a16a83d2373e681468c197095d"
+  }
+}

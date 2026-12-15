@@ -1,0 +1,25 @@
+diff --git a/arch/riscv/include/asm/switch_to.h b/arch/riscv/include/asm/switch_to.h
+index 77ccc4d79..37fa503dc 100644
+--- a/arch/riscv/include/asm/switch_to.h
++++ b/arch/riscv/include/asm/switch_to.h
+@@ -73,11 +73,19 @@ static __always_inline bool has_fpu(void) { return false; }
+ extern struct task_struct *__switch_to(struct task_struct *,
+ 				       struct task_struct *);
+ 
++/* DSID is a platform-specific CSR and may be absent on minimal cores. */
++static inline void __switch_to_dsid(struct task_struct *next)
++{
++#if IS_ENABLED(CONFIG_CGROUP_DSID)
++	csr_write(0x9c0, next->dsid);
++#endif
++}
++
+ #define switch_to(prev, next, last)			\
+ do {							\
+ 	struct task_struct *__prev = (prev);		\
+ 	struct task_struct *__next = (next);		\
+-	csr_write(0x9c0, __next->dsid); \
++	__switch_to_dsid(__next);			\
+ 	if (has_fpu())					\
+ 		__switch_to_fpu(__prev, __next);	\
+ 	if (has_vector())					\

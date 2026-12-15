@@ -1,0 +1,31 @@
+diff --git a/src/main/scala/top/Configs.scala b/src/main/scala/top/Configs.scala
+index 97bd6f636..4f6f4018a 100644
+--- a/src/main/scala/top/Configs.scala
++++ b/src/main/scala/top/Configs.scala
+@@ -81,6 +81,7 @@ class BaseConfig(n: Int) extends Config((site, here, up) => {
+ // * L2 cache NOT included
+ // * L3 cache included
+ class MinimalConfig(n: Int = 1) extends Config(
++  OpenLLCConfig("4MB", ways = 8, banks = 4) ++
+   new BaseConfig(n).alter((site, here, up) => {
+     case XSTileKey => up(XSTileKey).map(
+       p => p.copy(
+@@ -228,18 +229,6 @@ class MinimalConfig(n: Int = 1) extends Config(
+         prefetcher = None // if L2 pf_recv_node does not exist, disable SMS prefetcher
+       )
+     )
+-    case SoCParamsKey =>
+-      up(SoCParamsKey).copy(
+-        OpenLLCParamsOpt = Some(OpenLLCParam(
+-          name = "LLC",
+-          ways = 8,
+-          sets = 2048,
+-          banks = 4,
+-          fullAddressBits = 48,
+-          clientCaches = Seq(L2Param())
+-        )),
+-        L3NBanks = 1
+-      )
+   })
+ )
+ 

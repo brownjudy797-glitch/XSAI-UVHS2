@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "name": "bringup-2c",
+  "purpose": "双核SMP功能验证候选，尚未适配上板",
+  "generator_repo": "/home/suat/nexst/kmh/hardware/xs-gen",
+  "cpu_config": "MinimalMatrixConfig",
+  "num_cores": 2,
+  "issue": "E.b",
+  "clock_hz": 50000000,
+  "rtc_hz": 1000000,
+  "jvm_xmx": "40G",
+  "cache_policy": "inherit_cpu_config",
+  "isa_change_id": "baseline",
+  "fpga_integration_verified": false,
+  "llc": "ZhuJiang",
+  "firtool": "/home/suat/.cache/llvm-firtool/1.62.1/bin/firtool"
+}

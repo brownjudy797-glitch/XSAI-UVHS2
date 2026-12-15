@@ -1,0 +1,5 @@
+SMP_RC_CLUSTER_RESET_VECTOR_PLIC_SIM_PASS
+- profiles/linux_smp_pcie_rc_llcfix/tests/tb_smp_rc_control.sv:33: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.032 2025-01-01
+- Verilator: $finish at 18us; walltime 0.001 s; speed 18.771 ms/s
+- Verilator: cpu 0.001 s on 1 threads; alloced 249 MB

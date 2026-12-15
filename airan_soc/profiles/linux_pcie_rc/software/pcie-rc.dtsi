@@ -1,0 +1,55 @@
+/ {
+    rc_axi_clock: pcie-rc-clock {
+        compatible = "fixed-clock";
+        #clock-cells = <0>;
+        clock-frequency = <125000000>;
+    };
+
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        rc_dma_pool: dma-pool@a0000000 {
+            compatible = "restricted-dma-pool";
+            reg = <0 0xa0000000 0 0x04000000>;
+        };
+    };
+
+    soc {
+        pcie@60000000 {
+            compatible = "xlnx,qdma-host-3.00";
+            device_type = "pci";
+            #address-cells = <3>;
+            #size-cells = <2>;
+            #interrupt-cells = <1>;
+            /* The Linux QDMA driver maps ECAM from memory resource zero. */
+            reg = <0 0x60000000 0 0x10000000>,
+                  <0 0x78000000 0 0x4000>;
+            reg-names = "cfg", "breg";
+            bus-range = <0 255>;
+            /* Keep PCIe BAR allocations away from address zero. The bridge
+             * translates AXI 0x70400000 to PCIe 0x00400000. */
+            ranges = <0x02000000 0 0x00400000 0 0x70400000 0 0x07c00000>;
+            dma-ranges = <0x02000000 0 0xa0000000 0 0xa0000000 0 0x04000000>;
+            memory-region = <&rc_dma_pool>;
+            dma-noncoherent;
+            clocks = <&rc_axi_clock>;
+            clock-names = "user_clk_sd";
+            interrupt-parent = <&plic>;
+            interrupts = <33>, <34>, <35>;
+            interrupt-names = "misc", "msi0", "msi1";
+            interrupt-map-mask = <0 0 0 7>;
+            interrupt-map = <0 0 0 1 &rc_intx 0>,
+                            <0 0 0 2 &rc_intx 1>,
+                            <0 0 0 3 &rc_intx 2>,
+                            <0 0 0 4 &rc_intx 3>;
+
+            rc_intx: interrupt-controller {
+                #address-cells = <0>;
+                #interrupt-cells = <1>;
+                interrupt-controller;
+            };
+        };
+    };
+};

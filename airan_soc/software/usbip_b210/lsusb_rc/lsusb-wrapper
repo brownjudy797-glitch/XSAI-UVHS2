@@ -1,0 +1,3 @@
+#!/bin/sh
+# Use the matching RISC-V glibc/libusb without changing the calling shell.
+exec /opt/uhd/lib/ld-linux-riscv64-lp64d.so.1 --library-path /opt/uhd/lib /opt/usbutils/lsusb "$@"

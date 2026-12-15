@@ -1,0 +1,558 @@
+{
+  "DDR4_DIMM_DQ_0_": {
+    "pin": "A35",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_7_": {
+    "pin": "A36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_39_": {
+    "pin": "A38",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_37_": {
+    "pin": "A39",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_33_": {
+    "pin": "A40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_34_": {
+    "pin": "A41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_69_": {
+    "pin": "A44",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_70_": {
+    "pin": "A45",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_67_": {
+    "pin": "A46",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_1_": {
+    "pin": "B36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_5_": {
+    "pin": "B37",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DM_4_": {
+    "pin": "B39",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_42_": {
+    "pin": "B41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_46_": {
+    "pin": "B42",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DM_8_": {
+    "pin": "B43",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_68_": {
+    "pin": "B44",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_66_": {
+    "pin": "B46",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_4_": {
+    "pin": "C35",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DM_0_": {
+    "pin": "C37",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_36_": {
+    "pin": "C39",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_45_": {
+    "pin": "C40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_41_": {
+    "pin": "C41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_64_": {
+    "pin": "C44",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_65_": {
+    "pin": "C45",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_3_": {
+    "pin": "D35",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_2_": {
+    "pin": "D37",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_6_": {
+    "pin": "D38",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_32_": {
+    "pin": "D39",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_35_": {
+    "pin": "D40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DM_5_": {
+    "pin": "D42",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_N_8_": {
+    "pin": "D43",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQ_71_": {
+    "pin": "D44",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_A_8_": {
+    "pin": "D45",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DQ_11_": {
+    "pin": "E35",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_N_0_": {
+    "pin": "E36",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQS_P_0_": {
+    "pin": "E37",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQ_8_": {
+    "pin": "E38",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_38_": {
+    "pin": "E40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_47_": {
+    "pin": "E41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_43_": {
+    "pin": "E42",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_P_8_": {
+    "pin": "E43",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_BG_1_": {
+    "pin": "E45",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DQ_14_": {
+    "pin": "F35",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_13_": {
+    "pin": "F38",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_N_4_": {
+    "pin": "F39",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQ_44_": {
+    "pin": "F40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_40_": {
+    "pin": "F41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_A_5_": {
+    "pin": "F43",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_ACT_N": {
+    "pin": "F44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_A_11_": {
+    "pin": "F45",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DM_1_": {
+    "pin": "G36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_15_": {
+    "pin": "G37",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_10_": {
+    "pin": "G38",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_P_4_": {
+    "pin": "G39",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQS_N_5_": {
+    "pin": "G41",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQS_P_5_": {
+    "pin": "G42",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_A_0_": {
+    "pin": "G43",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_A_10_": {
+    "pin": "G44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DQ_9_": {
+    "pin": "H35",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_12_": {
+    "pin": "H36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_N_1_": {
+    "pin": "H37",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_A_6_": {
+    "pin": "H44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_CK_N_1_": {
+    "pin": "H45",
+    "iostandard": "DIFF_SSTL12"
+  },
+  "DDR4_DIMM_DQS_P_1_": {
+    "pin": "J38",
+    "iostandard": "DIFF_POD12"
+  },
+  "FP_CLK_200M_N": {
+    "pin": "J39",
+    "iostandard": "LVDS15"
+  },
+  "FP_CLK_200M_P": {
+    "pin": "J40",
+    "iostandard": "LVDS15"
+  },
+  "DDR4_DIMM_CK_N_0_": {
+    "pin": "J42",
+    "iostandard": "DIFF_SSTL12"
+  },
+  "DDR4_DIMM_CK_P_1_": {
+    "pin": "J45",
+    "iostandard": "DIFF_SSTL12"
+  },
+  "DDR4_DIMM_EVENT_N": {
+    "pin": "K37",
+    "iostandard": "LVCMOS12"
+  },
+  "DDR4_DIMM_DQ_58_": {
+    "pin": "K40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_62_": {
+    "pin": "K41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_CK_P_0_": {
+    "pin": "K42",
+    "iostandard": "DIFF_SSTL12"
+  },
+  "DDR4_DIMM_ALERT_N": {
+    "pin": "L35",
+    "iostandard": "LVCMOS12"
+  },
+  "DDR4_DIMM_RST_B": {
+    "pin": "L36",
+    "iostandard": "LVCMOS12"
+  },
+  "DDR4_DIMM_DQ_52_": {
+    "pin": "L39",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_49_": {
+    "pin": "L40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_59_": {
+    "pin": "L41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_21_": {
+    "pin": "M36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_20_": {
+    "pin": "M37",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_17_": {
+    "pin": "M38",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_55_": {
+    "pin": "M39",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_61_": {
+    "pin": "M41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_CKE_1_": {
+    "pin": "M44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DQ_16_": {
+    "pin": "N36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_53_": {
+    "pin": "N40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_A_4_": {
+    "pin": "N44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_BA_0_": {
+    "pin": "N45",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DM_2_": {
+    "pin": "P35",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DM_6_": {
+    "pin": "P39",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_A_16_": {
+    "pin": "P43",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_ODT_0_": {
+    "pin": "P44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_BA_1_": {
+    "pin": "P45",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DQ_18_": {
+    "pin": "R35",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_23_": {
+    "pin": "R36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_19_": {
+    "pin": "R37",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_N_2_": {
+    "pin": "R38",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQ_50_": {
+    "pin": "R40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DM_7_": {
+    "pin": "R41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_BG_0_": {
+    "pin": "R42",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_A_7_": {
+    "pin": "R43",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_A_3_": {
+    "pin": "R45",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DQ_22_": {
+    "pin": "T35",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_29_": {
+    "pin": "T36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_P_2_": {
+    "pin": "T38",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQ_51_": {
+    "pin": "T39",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_54_": {
+    "pin": "T40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_56_": {
+    "pin": "T41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_A_2_": {
+    "pin": "T43",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_CKE_0_": {
+    "pin": "T44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_A_1_": {
+    "pin": "T45",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DQ_28_": {
+    "pin": "U36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_24_": {
+    "pin": "U37",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_25_": {
+    "pin": "U38",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_48_": {
+    "pin": "U39",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_63_": {
+    "pin": "U41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_CS_N_0_": {
+    "pin": "U42",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_PARITY": {
+    "pin": "U43",
+    "iostandard": "LVCMOS12"
+  },
+  "DDR4_DIMM_CS_N_1_": {
+    "pin": "U44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DM_3_": {
+    "pin": "V36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_27_": {
+    "pin": "V37",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_N_6_": {
+    "pin": "V39",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQ_57_": {
+    "pin": "V40",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_60_": {
+    "pin": "V41",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_A_9_": {
+    "pin": "V44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_A_13_": {
+    "pin": "V45",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DQ_26_": {
+    "pin": "W37",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQ_31_": {
+    "pin": "W38",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_P_6_": {
+    "pin": "W39",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQS_N_7_": {
+    "pin": "W40",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_A_14_": {
+    "pin": "W42",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_CS_N_3_": {
+    "pin": "W43",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_ODT_1_": {
+    "pin": "W44",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_A_15_": {
+    "pin": "W45",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_DQ_30_": {
+    "pin": "Y36",
+    "iostandard": "POD12"
+  },
+  "DDR4_DIMM_DQS_N_3_": {
+    "pin": "Y37",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQS_P_3_": {
+    "pin": "Y38",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_DQS_P_7_": {
+    "pin": "Y40",
+    "iostandard": "DIFF_POD12"
+  },
+  "DDR4_DIMM_CS_N_2_": {
+    "pin": "Y42",
+    "iostandard": "SSTL12"
+  },
+  "DDR4_DIMM_A_12_": {
+    "pin": "Y45",
+    "iostandard": "SSTL12"
+  }
+}

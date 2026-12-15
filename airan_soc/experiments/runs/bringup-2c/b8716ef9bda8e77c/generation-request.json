@@ -1,0 +1,805 @@
+{
+  "argv": [
+    "make",
+    "-B",
+    "-C",
+    "/home/suat/nexst/kmh/hardware/xs-gen",
+    "verilog",
+    "CONFIG=MinimalMatrixConfig",
+    "NUM_CORES=2",
+    "ISSUE=E.b",
+    "LLC=ZhuJiang",
+    "FIRTOOL=/home/suat/.cache/llvm-firtool/1.62.1/bin/firtool",
+    "YAML_CONFIG=",
+    "L2_CACHE_SIZE=",
+    "L3_CACHE_SIZE=",
+    "XSTOP_PREFIX=",
+    "JVM_XMX=40G",
+    "BUILD_DIR=/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/fpga_rtl",
+    "NOOP_HOME=/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/fpga_rtl"
+  ],
+  "scope": "CPU RTL generation only",
+  "start_epoch": 1796815191.163942,
+  "plan": {
+    "identity": {
+      "profile": {
+        "schema_version": 1,
+        "name": "bringup-2c",
+        "purpose": "\u53cc\u6838SMP\u529f\u80fd\u9a8c\u8bc1\u5019\u9009\uff0c\u5c1a\u672a\u9002\u914d\u4e0a\u677f",
+        "generator_repo": "/home/suat/nexst/kmh/hardware/xs-gen",
+        "cpu_config": "MinimalMatrixConfig",
+        "num_cores": 2,
+        "issue": "E.b",
+        "clock_hz": 50000000,
+        "rtc_hz": 1000000,
+        "jvm_xmx": "40G",
+        "cache_policy": "inherit_cpu_config",
+        "isa_change_id": "baseline",
+        "fpga_integration_verified": false,
+        "llc": "ZhuJiang",
+        "firtool": "/home/suat/.cache/llvm-firtool/1.62.1/bin/firtool"
+      },
+      "generator": {
+        "head": "280ea04ba4b79713e637491233283a804cf2d4c7",
+        "tracked_diff_sha256": "f35deccfb4db0df1fd601fafe6fcb5645b0d3356d84537bbccfc4f4343664056",
+        "submodule_status_sha256": "06390e15a3800c0dfd673a58fb071d7bc69f6fc9177963b54c6cc05bfa5c4a02",
+        "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "nested_repositories": {
+          "CUTE": {
+            "initialized": true,
+            "head": "787255d48b6f49209de3fa4ef59876eac4221705",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache": {
+            "initialized": true,
+            "head": "4071c3bc5a8c9a4877b6e5f87d4e3e42f1fb8428",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/OpenNCB": {
+            "initialized": true,
+            "head": "9a83eb7e6c0e36e0d6b72642ff93641ec65819cf",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/OpenNCB/external/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/OpenNCB/external/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/OpenNCB/external/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/OpenNCB/external/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/OpenNCB/external/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/OpenNCB/external/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/OpenNCB/external/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/ZhuJiang": {
+            "initialized": true,
+            "head": "8a567f75cc4ec468e7ad865796af7bd2462d2c70",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/utility": {
+            "initialized": true,
+            "head": "1dbaea94d056b5b33b6cf7a8af29543e41124caa",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/utility/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/utility/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/utility/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/utility/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/utility/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/utility/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/XSAICache/utility/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/cute-fpe": {
+            "initialized": true,
+            "head": "7b40bf01ccfcc17ea7a54a610d9dceab0256c84a",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/rocket-chip": {
+            "initialized": true,
+            "head": "18f902dea0cc94f7a0ec623fce946ec87ded4344",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/utility": {
+            "initialized": true,
+            "head": "1dbaea94d056b5b33b6cf7a8af29543e41124caa",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/utility/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/utility/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/utility/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/utility/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/utility/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/utility/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "CUTE/utility/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA": {
+            "initialized": true,
+            "head": "06533e05989d2bac23d97ee724d1f31b683f385c",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/Utility": {
+            "initialized": true,
+            "head": "a0a7f9894ed9033db5f5f201bb48f13a7d1cbb41",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/Utility/rocket-chip": {
+            "initialized": true,
+            "head": "175dfe096e3b7c630f93ef328df1cf0b2ed55de1",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/Utility/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/Utility/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/Utility/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/Utility/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/Utility/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/Utility/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/rocket-chip": {
+            "initialized": true,
+            "head": "15fd6cf0289c5fb934df811a89fb0c57789fafb2",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselAIA/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP": {
+            "initialized": true,
+            "head": "09def1a7efa4707a74b7f31fe0a1c254b0940b78",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/utility": {
+            "initialized": true,
+            "head": "b51bd326daf46826df19b743794a021c05360461",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/utility/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/utility/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/utility/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/utility/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/utility/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/utility/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ChiselIOPMP/utility/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache": {
+            "initialized": true,
+            "head": "50bf1272c60116a62ad0e370bc1a2629e98a7d8a",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/OpenNCB": {
+            "initialized": true,
+            "head": "9a83eb7e6c0e36e0d6b72642ff93641ec65819cf",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/OpenNCB/external/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/OpenNCB/external/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/OpenNCB/external/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/OpenNCB/external/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/OpenNCB/external/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/OpenNCB/external/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/OpenNCB/external/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/ZhuJiang": {
+            "initialized": true,
+            "head": "8a567f75cc4ec468e7ad865796af7bd2462d2c70",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/utility": {
+            "initialized": true,
+            "head": "1dbaea94d056b5b33b6cf7a8af29543e41124caa",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/utility/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/utility/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/utility/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/utility/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/utility/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/utility/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "XSAICache/utility/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "difftest": {
+            "initialized": true,
+            "head": "2e146c604dc10e58f4ad29ab4803c17dcad1dfe2",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "fudian": {
+            "initialized": true,
+            "head": "e1bd4695ca7beb36a5ce7357e9527ad9e95b9ec1",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "fudian/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "b64af41c3276f97f0e181920400ee056b9c88037",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "fudian/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "ready-to-run": {
+            "initialized": true,
+            "head": "131cc7b3266d9b28c461d807e75c5ca5cb957a8a",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "rocket-chip": {
+            "initialized": true,
+            "head": "bb5d63cbddcc40262b2fd2fe6cf5ecd287094488",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "utility": {
+            "initialized": true,
+            "head": "1dbaea94d056b5b33b6cf7a8af29543e41124caa",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "utility/rocket-chip": {
+            "initialized": true,
+            "head": "46f1efefa1ff431bffe3262e4830bc50316842f4",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "utility/rocket-chip/cde": {
+            "initialized": true,
+            "head": "52768c97a27b254c0cc0ac9401feb55b29e18c28",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "utility/rocket-chip/hardfloat": {
+            "initialized": true,
+            "head": "d93aa570806013dea479a92ba9bb33d1f2d4f69f",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "utility/rocket-chip/hardfloat/berkeley-softfloat-3": {
+            "initialized": true,
+            "head": "5c06db33fc1e2130f67c045327b0ec949032df1d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "utility/rocket-chip/hardfloat/berkeley-testfloat-3": {
+            "initialized": true,
+            "head": "06b20075dd3c1a5d0dd007a93643282832221612",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "utility/rocket-chip/torture": {
+            "initialized": true,
+            "head": "99d8b2b441ecaa18b852505bb7718ee04e2753f5",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "utility/rocket-chip/torture/env": {
+            "initialized": true,
+            "head": "ce70afbf50a203be04bc326326cfa75831fe7f5d",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          },
+          "yunsuan": {
+            "initialized": true,
+            "head": "f04155f734454adef5b0d99a80d19944cac0bffe",
+            "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "untracked_source_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+          }
+        }
+      },
+      "firtool_sha256": "7f52d2a3782d09736895f66e7eb0e5cc4b3b1b18aa1ad0d04fca4cd6e42cd2ee"
+    },
+    "run_id": "b8716ef9bda8e77c",
+    "run_directory": "/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c",
+    "commands_not_executed": {
+      "fpga_rtl": "make -B -C /home/suat/nexst/kmh/hardware/xs-gen verilog CONFIG=MinimalMatrixConfig NUM_CORES=2 ISSUE=E.b LLC=ZhuJiang FIRTOOL=/home/suat/.cache/llvm-firtool/1.62.1/bin/firtool YAML_CONFIG= L2_CACHE_SIZE= L3_CACHE_SIZE= XSTOP_PREFIX= JVM_XMX=40G BUILD_DIR=/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/fpga_rtl NOOP_HOME=/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/fpga_rtl",
+      "simulation_rtl": "make -B -C /home/suat/nexst/kmh/hardware/xs-gen sim-verilog CONFIG=MinimalMatrixConfig NUM_CORES=2 ISSUE=E.b LLC=ZhuJiang FIRTOOL=/home/suat/.cache/llvm-firtool/1.62.1/bin/firtool YAML_CONFIG= L2_CACHE_SIZE= L3_CACHE_SIZE= XSTOP_PREFIX= JVM_XMX=40G BUILD_DIR=/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/simulation_rtl NOOP_HOME=/home/suat/nexst-uvhs2/airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generated/simulation_rtl"
+    },
+    "expected_system_contract": {
+      "hart_ids": [
+        0,
+        1
+      ],
+      "reset_vectors": [
+        "0x10000000",
+        "0x10000000"
+      ],
+      "cpu_frequency_hz": 50000000,
+      "rtc_frequency_hz": 1000000,
+      "linux_smp_required": true
+    },
+    "fpga_build_allowed": false,
+    "blockers": [
+      "Generated top ABI and per-hart reset/NMI/halt ports must be audited",
+      "Device tree CPU/CLINT/PLIC contexts, OpenSBI HSM and Linux SMP must match generated design",
+      "Generated RTL/memory files and boot artifacts must be isolated and fingerprinted",
+      "Vivado/UVHS timing and resource signoff required; no PDI is produced by this tool"
+    ],
+    "notes": [
+      "Commands are plans only; no synthesis, RTL generation or FPGA access occurs",
+      "-B prevents stale make target reuse; Mill incremental cache remains shared: do not run generator jobs concurrently",
+      "isa_change_id is a record label, not an instruction implementation switch",
+      "Existing baseline PDI predates this provenance scheme; not claimed bit-identical"
+    ]
+  }
+}

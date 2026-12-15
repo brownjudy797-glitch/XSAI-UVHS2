@@ -1,0 +1,11 @@
+[    0.183366] smp: Brought up 1 node, 2 CPUs
+[   32.857697] usb 2-1: new SuperSpeed USB device number 2 using xhci_hcd
+[INFO] [B200] Operating over USB 3.
+[INFO] [B200] Register loopback test passed
+[INFO] [B200] Register loopback test passed
+XIANGSHAN_DIRECT_B210_UHD_USB3_PASS
+RFSIM_IP_BIDIRECTIONAL_PASS
+Received PDU Session Establishment Accept
+Received Registration Accept with result 3GPP
+SA_CORE_IP_AND_UDP_PAYLOAD_PASS
+SA_GNB_NG_SETUP_PASS

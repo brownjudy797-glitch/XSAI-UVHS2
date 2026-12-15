@@ -1,0 +1,26 @@
+{
+  "workspace": "hw_smp_rc.dat",
+  "vendor_ddr_core_config_matches_passed_reference": true,
+  "ddr_io_bits_checked": 137,
+  "unused_monitor_inputs_optimized_out": [
+    "DDR4_DIMM_ALERT_N",
+    "DDR4_DIMM_EVENT_N"
+  ],
+  "bus_skew_constraints": 153,
+  "bus_skew_min_slack_ns": 2.955,
+  "expected_design": "airan_smp_pcie_rc_hgcp11",
+  "timing_pass": true,
+  "WNS_ns": 0.017,
+  "WHS_ns": 0.01,
+  "WPWS_ns": 0.0,
+  "failing_endpoints": [
+    0,
+    0,
+    0
+  ],
+  "report": "/home/suat/nexst-uvhs2/airan_soc/profiles/linux_smp_pcie_rc_llcfix/hw_smp_rc.dat/Compile/PnR/B0/F0/vivado/Rundir/Strategy_uv_default_balance_med/bitstream/pnr_timing_summary.rpt",
+  "pdi": "/home/suat/nexst-uvhs2/airan_soc/profiles/linux_smp_pcie_rc_llcfix/hw_smp_rc.dat/Compile/PnR/B0/F0/vivado/Rundir/Strategy_uv_default_balance_med/bitstream/pnr.pdi",
+  "downloaded": false,
+  "raw_image_download_authorized": false,
+  "native_elf_memory_map_warning": true
+}

@@ -1,0 +1,4 @@
+#!/bin/sh
+export LD_LIBRARY_PATH=/opt/serial-ssh/lib:/opt/oai/lib
+/opt/oai/bin/ip route replace 192.168.70.128/26 via 10.202.0.1 dev "$1"
+/opt/serial-ssh/bin/dropbear -s -E -p 10.202.0.2:22 -P /run/gbus-dropbear.pid -r /opt/serial-ssh/dropbear_ed25519_host_key >/tmp/gbus-network/dropbear.log 2>&1

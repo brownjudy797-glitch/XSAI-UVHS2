@@ -1,0 +1,27 @@
+LLC_SELECTIVE_CLOCK_PATCH_PASS templates=5
+SMP_DIRECT_RC_RTL_DTB_KERNEL_BOOT_BUNDLE_VERIFIED
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.046s
+
+OK
+2026-12-14T09:14:27+08:00 frontend
+2026-12-14T09:51:53+08:00 verify_elaborated
+LLC_SELECTIVE_CLOCK_PATCH_PASS templates=5
+MATRIX LLC_meta reads=319 errors=0
+MATRIX LLC_tag reads=319 errors=0
+MATRIX SF_meta reads=319 errors=0
+MATRIX SF_tag reads=319 errors=0
+MATRIX LLC_data reads=319 errors=0
+- matrix.sv:11: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.032 2025-01-01
+- Verilator: $finish at 92us; walltime 0.006 s; speed 16.044 ms/s
+- Verilator: cpu 0.006 s on 1 threads; alloced 250 MB
+LLC_EXPECTED_RESULT elab errors_per_group=0
+SMP_DIRECT_RC_RTL_DTB_KERNEL_BOOT_BUNDLE_VERIFIED
+2026-12-14T09:51:56+08:00 backend
+2026-12-14T17:39:39+08:00 verify_release
+SMP_DIRECT_RC_RTL_DTB_KERNEL_BOOT_BUNDLE_VERIFIED
+DIRECT_RC_F0_RELEASE_VERIFIED 96fb222d3d88f438a89e12b1e8e60855b8ed7708344bbd68525fc1b4483242f1
+2026-12-14T17:39:40+08:00 signed_no_download
+2026-12-14T17:39:40+08:00 phase=signed_no_download exit=0
