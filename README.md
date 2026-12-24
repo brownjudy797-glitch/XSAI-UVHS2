@@ -1,5 +1,31 @@
 # 双核 XSAI · UVHS-2 F0 · PCIe Root Port
 
+## 第一次打开这个工程
+
+[返回 AIRAN 统一入口](https://github.com/brownjudy797-glitch/XSAI_AIRAN) · [K3 与 OAI 复现教程](https://github.com/brownjudy797-glitch/XSAI_AIRAN/blob/main/tutorials/reproduction/README.md)
+
+这里保存 **F0 单片双核** 基线。四核 F0/F3 和后续商用 UE 联测属于独立实验。第一次阅读可以在普通电脑上完成，无需 FPGA、Vivado 或合见授权。
+
+```bash
+git clone https://github.com/brownjudy797-glitch/XSAI-UVHS2.git
+cd XSAI-UVHS2
+python3 -B verify_snapshot.py
+```
+
+Windows 可用 `py -3 -B verify_snapshot.py`。三项测试通过后应看到 `DUAL_RC_SNAPSHOT_PASS`。校验覆盖仓库内的生成逻辑、配置和保存的摘要。上板验证仍需原站点文件，详见下方恢复说明。
+
+### 顺着硬件路径读代码
+
+| 顺序 | 文件 | 重点 |
+|---|---|---|
+| 1 | [板级顶层](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/rtl/airan_pcie_rc_board_top.v) · [平台约束](airan_soc/profiles/linux_smp_pcie_rc_llcfix/platform) | 对照 F0 的外部接口与物理连接 |
+| 2 | [系统顶层](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/rtl/airan_pcie_rc_system_top.v) · [双核封装](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/rtl/airan_smp_pcie_rc_cpu_top.v) | 查看 CPU、DDR 和 PCIe Root Port 的连接 |
+| 3 | [控制逻辑](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/rtl/airan_smp_rc_control.v) · [测试平台](airan_soc/profiles/linux_smp_pcie_rc_llcfix/tests/tb_smp_rc_control.sv) | 跟踪双核复位、启动地址和中断 |
+| 4 | [设备树](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/boot/airan.dts) · [内核配置](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/linux/.config) | 对照 hart、PCIe 和 xHCI 的软件配置 |
+| 5 | [板端记录](evidence/board-results.txt) · [时序结果](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/routed_signoff.json) | 区分离线校验、上板启动与 RFsim 验证 |
+
+调整封装前先看 [RTL 生成脚本](airan_soc/profiles/linux_smp_pcie_rc_llcfix/fpga/prepare_rtl.py)。直接改生成文件会在下次生成时被覆盖。需要对照冻结版本时查 [dual-rc-20261215](https://github.com/brownjudy797-glitch/XSAI-UVHS2/tree/dual-rc-20261215)，首次校验建议用当前主分支。
+
 2026-12-15 冻结的双核工程。恢复基线时认准 `linux_smp_pcie_rc_llcfix` 和下方 PDI 摘要。四核实验与优化版 OAI 独立维护。
 
 | 项目 | 核查结果 |

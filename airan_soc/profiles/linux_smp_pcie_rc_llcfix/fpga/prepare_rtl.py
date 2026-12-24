@@ -14,10 +14,10 @@ def substitute(source, old, new):
     return source.replace(old, new, 1)
 
 def read_single(name):
-    return (single / "build/rtl" / (name + ".v")).read_text()
+    return (single / "build/rtl" / (name + ".v")).read_text(encoding="utf-8")
 
 def read_smp(name):
-    return (smp / "rtl" / (name + ".v")).read_text()
+    return (smp / "rtl" / (name + ".v")).read_text(encoding="utf-8")
 
 board = read_single("airan_pcie_rc_board_top")
 gbus = read_single("airan_pcie_rc_gbus_top")
@@ -56,4 +56,4 @@ for name, content in {
     "airan_smp_pcie_rc_cpu_top": cpu,
     "airan_smp_rc_control": control,
 }.items():
-    (output / f"{name}.v").write_text(content)
+    (output / f"{name}.v").write_bytes(content.encode("utf-8"))
