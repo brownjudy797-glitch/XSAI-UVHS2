@@ -1,0 +1,138 @@
+/dts-v1/;
+/ {
+ #address-cells = <2>; #size-cells = <2>;
+ compatible = "airan,uvhs2-xsai", "freechips,rocketchip-unknown-dev";
+ model = "XiangShan XSAI MinimalMatrixConfig four-hart F0+F3 PCIe RC";
+ aliases { serial0 = &uart0; };
+ chosen { stdout-path = "serial0:115200n8";
+  bootargs = "earlycon console=ttyUL0,115200 rdinit=/init loglevel=8 maxcpus=4";
+ };
+ cpus { #address-cells = <1>; #size-cells = <0>; timebase-frequency = <1000000>;
+  cpu0: cpu@0 { device_type = "cpu"; compatible = "xiangshan,ai", "ICT,xiangshan", "riscv";
+   reg = <0>; status = "okay"; clock-frequency = <50000000>;
+   // XSAI per-hart probe set. Keep the validated Sv48 translation mode.
+   riscv,cbom-block-size = <64>;
+   riscv,isa-base = "rv64i";
+   riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "v", "zicbom", "zicbop", "zicboz", "zicntr", "zicond", "zicsr", "zifencei", "zihintntl", "zihintpause", "zihpm", "zimop", "zaamo", "zacas", "zalrsc", "zawrs", "zfa", "zfh", "zfhmin", "zca", "zcb", "zcd", "zcmop", "zba", "zbb", "zbc", "zbkb", "zbkc", "zbkx", "zbs", "zve32f", "zve32x", "zve64d", "zve64f", "zve64x", "zvbb", "zvfh", "zvfhmin", "zvkb";
+   riscv,cboz-block-size = <64>;
+   riscv,isa = "rv64imafdcv_zicbom_zicbop_zicboz_zicntr_zicond_zicsr_zifencei_zihintntl_zihintpause_zihpm_zimop_zaamo_zacas_zalrsc_zawrs_zfa_zfh_zfhmin_zca_zcb_zcd_zcmop_zba_zbb_zbc_zbkb_zbkc_zbkx_zbs_zve32f_zve32x_zve64d_zve64f_zve64x_zvbb_zvfh_zvfhmin_zvkb"; mmu-type = "riscv,sv48";
+   cpu0_intc: interrupt-controller { #address-cells = <0>; #interrupt-cells = <1>;
+    compatible = "riscv,cpu-intc"; interrupt-controller;
+   };
+  };
+  cpu1: cpu@1 { device_type = "cpu"; compatible = "xiangshan,ai", "ICT,xiangshan", "riscv";
+   reg = <1>; status = "okay"; clock-frequency = <50000000>;
+   // XSAI per-hart probe set. Keep the validated Sv48 translation mode.
+   riscv,cbom-block-size = <64>;
+   riscv,isa-base = "rv64i";
+   riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "v", "zicbom", "zicbop", "zicboz", "zicntr", "zicond", "zicsr", "zifencei", "zihintntl", "zihintpause", "zihpm", "zimop", "zaamo", "zacas", "zalrsc", "zawrs", "zfa", "zfh", "zfhmin", "zca", "zcb", "zcd", "zcmop", "zba", "zbb", "zbc", "zbkb", "zbkc", "zbkx", "zbs", "zve32f", "zve32x", "zve64d", "zve64f", "zve64x", "zvbb", "zvfh", "zvfhmin", "zvkb";
+   riscv,cboz-block-size = <64>;
+   riscv,isa = "rv64imafdcv_zicbom_zicbop_zicboz_zicntr_zicond_zicsr_zifencei_zihintntl_zihintpause_zihpm_zimop_zaamo_zacas_zalrsc_zawrs_zfa_zfh_zfhmin_zca_zcb_zcd_zcmop_zba_zbb_zbc_zbkb_zbkc_zbkx_zbs_zve32f_zve32x_zve64d_zve64f_zve64x_zvbb_zvfh_zvfhmin_zvkb"; mmu-type = "riscv,sv48";
+   cpu1_intc: interrupt-controller { #address-cells = <0>; #interrupt-cells = <1>;
+    compatible = "riscv,cpu-intc"; interrupt-controller;
+   };
+  };
+  cpu2: cpu@2 { device_type = "cpu"; compatible = "xiangshan,ai", "ICT,xiangshan", "riscv";
+   reg = <2>; status = "okay"; clock-frequency = <50000000>;
+   // XSAI per-hart probe set. Keep the validated Sv48 translation mode.
+   riscv,cbom-block-size = <64>;
+   riscv,isa-base = "rv64i";
+   riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "v", "zicbom", "zicbop", "zicboz", "zicntr", "zicond", "zicsr", "zifencei", "zihintntl", "zihintpause", "zihpm", "zimop", "zaamo", "zacas", "zalrsc", "zawrs", "zfa", "zfh", "zfhmin", "zca", "zcb", "zcd", "zcmop", "zba", "zbb", "zbc", "zbkb", "zbkc", "zbkx", "zbs", "zve32f", "zve32x", "zve64d", "zve64f", "zve64x", "zvbb", "zvfh", "zvfhmin", "zvkb";
+   riscv,cboz-block-size = <64>;
+   riscv,isa = "rv64imafdcv_zicbom_zicbop_zicboz_zicntr_zicond_zicsr_zifencei_zihintntl_zihintpause_zihpm_zimop_zaamo_zacas_zalrsc_zawrs_zfa_zfh_zfhmin_zca_zcb_zcd_zcmop_zba_zbb_zbc_zbkb_zbkc_zbkx_zbs_zve32f_zve32x_zve64d_zve64f_zve64x_zvbb_zvfh_zvfhmin_zvkb"; mmu-type = "riscv,sv48";
+   cpu2_intc: interrupt-controller { #address-cells = <0>; #interrupt-cells = <1>;
+    compatible = "riscv,cpu-intc"; interrupt-controller;
+   };
+  };
+  cpu3: cpu@3 { device_type = "cpu"; compatible = "xiangshan,ai", "ICT,xiangshan", "riscv";
+   reg = <3>; status = "okay"; clock-frequency = <50000000>;
+   // XSAI per-hart probe set. Keep the validated Sv48 translation mode.
+   riscv,cbom-block-size = <64>;
+   riscv,isa-base = "rv64i";
+   riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "v", "zicbom", "zicbop", "zicboz", "zicntr", "zicond", "zicsr", "zifencei", "zihintntl", "zihintpause", "zihpm", "zimop", "zaamo", "zacas", "zalrsc", "zawrs", "zfa", "zfh", "zfhmin", "zca", "zcb", "zcd", "zcmop", "zba", "zbb", "zbc", "zbkb", "zbkc", "zbkx", "zbs", "zve32f", "zve32x", "zve64d", "zve64f", "zve64x", "zvbb", "zvfh", "zvfhmin", "zvkb";
+   riscv,cboz-block-size = <64>;
+   riscv,isa = "rv64imafdcv_zicbom_zicbop_zicboz_zicntr_zicond_zicsr_zifencei_zihintntl_zihintpause_zihpm_zimop_zaamo_zacas_zalrsc_zawrs_zfa_zfh_zfhmin_zca_zcb_zcd_zcmop_zba_zbb_zbc_zbkb_zbkc_zbkx_zbs_zve32f_zve32x_zve64d_zve64f_zve64x_zvbb_zvfh_zvfhmin_zvkb"; mmu-type = "riscv,sv48";
+   cpu3_intc: interrupt-controller { #address-cells = <0>; #interrupt-cells = <1>;
+    compatible = "riscv,cpu-intc"; interrupt-controller;
+   };
+  };
+  cpu-map { cluster0 { core0 { cpu = <&cpu0>; }; core1 { cpu = <&cpu1>; }; core2 { cpu = <&cpu2>; }; core3 { cpu = <&cpu3>; }; }; };
+ };
+ memory@80000000 { device_type = "memory"; reg = <0 0x80000000 3 0x80000000>; };
+ soc { #address-cells = <2>; #size-cells = <2>; compatible = "simple-bus"; ranges;
+  clint@38000000 { compatible = "riscv,clint0"; reg = <0 0x38000000 0 0x10000>;
+   interrupts-extended = <&cpu0_intc 3 &cpu0_intc 7 &cpu1_intc 3 &cpu1_intc 7 &cpu2_intc 3 &cpu2_intc 7 &cpu3_intc 3 &cpu3_intc 7>;
+  };
+  plic: interrupt-controller@3c000000 { compatible = "riscv,plic0";
+   #address-cells = <0>; #interrupt-cells = <1>; interrupt-controller;
+   reg = <0 0x3c000000 0 0x04000000>;
+   interrupts-extended = <&cpu0_intc 11 &cpu0_intc 9 &cpu1_intc 11 &cpu1_intc 9 &cpu2_intc 11 &cpu2_intc 9 &cpu3_intc 11 &cpu3_intc 9>;
+   riscv,ndev = <68>; riscv,max-priority = <7>;
+  };
+  uart0: serial@40600000 { compatible = "xlnx,xps-uartlite-1.00.a", "xlnx,opb-uartlite-1.00.b";
+   reg = <0 0x40600000 0 0x10000>; clock-frequency = <50000000>; current-speed = <115200>;
+   interrupt-parent = <&plic>; interrupts = <4>; xlnx,data-bits = <8>; xlnx,odd-parity = <0>; xlnx,use-parity = <0>;
+  };
+ };
+};
+
+/ {
+    rc_axi_clock: pcie-rc-clock {
+        compatible = "fixed-clock";
+        #clock-cells = <0>;
+        clock-frequency = <125000000>;
+    };
+
+    reserved-memory {
+        #address-cells = <2>;
+        #size-cells = <2>;
+        ranges;
+
+        legacy-pma@a0000000 {
+            reg = <0 0xa0000000 0 0x04000000>;
+            no-map;
+        };
+
+        rc_dma_pool: dma-pool@a4000000 {
+            compatible = "restricted-dma-pool";
+            reg = <0 0xa4000000 0 0x04000000>;
+        };
+    };
+
+    soc {
+        pcie@60000000 {
+            compatible = "xlnx,qdma-host-3.00";
+            device_type = "pci";
+            #address-cells = <3>;
+            #size-cells = <2>;
+            #interrupt-cells = <1>;
+            /* The Linux QDMA driver maps ECAM from memory resource zero. */
+            reg = <0 0x60000000 0 0x10000000>,
+                  <0 0x78000000 0 0x4000>;
+            reg-names = "cfg", "breg";
+            bus-range = <0 255>;
+            /* Keep PCIe BAR allocations away from address zero. The bridge
+             * translates AXI 0x70400000 to PCIe 0x00400000. */
+            ranges = <0x02000000 0 0x00400000 0 0x70400000 0 0x07c00000>;
+            dma-ranges = <0x02000000 0 0xa4000000 0 0xa4000000 0 0x04000000>;
+            memory-region = <&rc_dma_pool>;
+            dma-coherent;
+            clocks = <&rc_axi_clock>;
+            clock-names = "user_clk_sd";
+            interrupt-parent = <&plic>;
+            interrupts = <33>, <34>, <35>;
+            interrupt-names = "misc", "msi0", "msi1";
+            interrupt-map-mask = <0 0 0 7>;
+            interrupt-map = <0 0 0 1 &rc_intx 0>,
+                            <0 0 0 2 &rc_intx 1>,
+                            <0 0 0 3 &rc_intx 2>,
+                            <0 0 0 4 &rc_intx 3>;
+
+            rc_intx: interrupt-controller {
+                #address-cells = <0>;
+                #interrupt-cells = <1>;
+                interrupt-controller;
+            };
+        };
+    };
+};

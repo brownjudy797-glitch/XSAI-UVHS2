@@ -1,0 +1,1849 @@
+diff --git a/executables/nr-gnb.c b/executables/nr-gnb.c
+index f725d83f3d..5158ee6d7e 100644
+--- a/executables/nr-gnb.c
++++ b/executables/nr-gnb.c
+@@ -73,8 +73,11 @@ bool nr_b210_reserve_msg4_tx(int64_t target, int64_t now)
+   const int64_t ref=__atomic_load_n(&confirmed_msg3_tx_reference,__ATOMIC_ACQUIRE);
+   if (!ref) return false;
+   const int64_t slot = 7680;
++  // Fence broadcasts which would occupy the last eligible DL range.
++  // Earlier BCCH stays eligible. Always expire after this Msg3 deadline.
++  if (target >= ref + 115*slot && now >= ref - 32*slot && now < ref + 128*slot) return true;
+   if (now >= ref + 64*slot && now < ref + 128*slot) return true;
+-  return target >= ref + 116*slot && now < ref + 128*slot && now >= ref - 32*slot;
++  return false;
+ }
+ 
+ // The inline RU owns these fields. TX and RX references are separate device ticks.
+@@ -141,6 +144,25 @@ int64_t nr_b210_connected_tx_lead_us(int frame, int slot)
+   const int64_t now = offset + connected_now_us() * 1536 / 100;
+   return (connected_slot_tick(frame, slot) - now) * 100 / 1536;
+ }
++static void publish_connected_rx(unsigned rnti, int frame, int slot, int first, int type)
++{
++  if (first >= 14 || (slot % 10 == 7 && first < 10)) return;
++  const int key = frame * 20 + slot;
++  const int64_t tick = connected_slot_tick(frame,slot);
++  if (__atomic_load_n(&connected_ul[key % 256],__ATOMIC_ACQUIRE) == tick &&
++      __atomic_load_n(&connected_first[key % 256],__ATOMIC_RELAXED) <= first) return;
++  __atomic_store_n(&connected_first[key % 256],first,__ATOMIC_RELAXED);
++  __atomic_store_n(&connected_ul[key % 256],tick,__ATOMIC_RELEASE);
++  static unsigned reports;
++  if (reports++ < 32) LOG_I(NR_PHY,"CONNECTED_UL_PLAN rnti=%04x rx=%d.%d type=%d first=%d tick=%ld\n",rnti,frame,slot,type,first,(long)tick);
++}
++
++void nr_b210_prearm_data_ack(unsigned rnti, int frame, int slot, int first)
++{
++  if (rnti && rnti == nr_b210_connected_rnti() && slot % 10 >= 7 && first >= 0)
++    publish_connected_rx(rnti, frame, slot, first, NFAPI_NR_UL_CONFIG_PUCCH_PDU_TYPE);
++}
++
+ void nr_b210_record_connected_ul(const nfapi_nr_ul_tti_request_t *req) {
+   unsigned rnti = nr_b210_connected_rnti();
+   if (!rnti || !req->n_pdus) return;
+@@ -154,16 +176,9 @@ void nr_b210_record_connected_ul(const nfapi_nr_ul_tti_request_t *req) {
+     int sym = p->pdu_type == NFAPI_NR_UL_CONFIG_PUSCH_PDU_TYPE ? p->pusch_pdu.start_symbol_index : p->pucch_pdu.start_symbol_index;
+     if (sym < first) { first = sym; type = p->pdu_type; }
+   }
+-  if (first >= 14 || (slot % 10 == 7 && first < 10)) return;
+-  const int key = req->SFN * 20 + slot;
+-  const int64_t tick = connected_slot_tick(req->SFN,slot);
+-  if (__atomic_load_n(&connected_ul[key % 256],__ATOMIC_ACQUIRE) == tick &&
+-      __atomic_load_n(&connected_first[key % 256],__ATOMIC_RELAXED) <= first) return;
+-  __atomic_store_n(&connected_first[key % 256],first,__ATOMIC_RELAXED);
+-  __atomic_store_n(&connected_ul[key % 256],tick,__ATOMIC_RELEASE);
+-  static unsigned reports;
+-  if (reports++ < 32) LOG_I(NR_PHY,"CONNECTED_UL_PLAN rnti=%04x rx=%d.%d type=%d first=%d tick=%ld\n",rnti,req->SFN,slot,type,first,(long)tick);
++  publish_connected_rx(rnti, req->SFN, slot, first, type);
+ }
++
+ int64_t nr_b210_connected_window(int64_t after,int64_t limit) {
+   if (!nr_b210_connected_rnti()) return 0;
+   int64_t first = 0;
+@@ -687,8 +702,11 @@ static void tx_func(processingData_L1tx_t *info, bool inline_rx)
+   for (int v = 0; v < (variants ? rar_wave_count : 1); ++v) {
+     if (variants) {
+       if (v && rar_bank_finished()) break;
+-      const int rapid = (template_rapid + v) % rar_rapid_count;
+-      const int delta = rar_ta_delta(v / rar_rapid_count);
++      const int rapid = (template_rapid + (v % 2 ? (v%rar_rapid_count+1)/2 : rar_rapid_count-(v%rar_rapid_count)/2)) % rar_rapid_count;
++      // Observed TA clusters at 6 and 7. Prioritize the adjacent
++      // measured bin without changing the waveform ID or matching rules.
++      int delta = rar_ta_delta(v / rar_rapid_count);
++      if (template_ta == 7) delta = -delta;
+       const int ta = template_ta + delta;
+       if (ta < 0 || ta > 3846) continue;
+       render_variant = rar_wave_index(rapid, delta);
+@@ -894,6 +912,31 @@ bool nr_b210_plan_claimed(int frame,int slot,int rapid,int symbol,int ta) {
+   pthread_mutex_unlock(&plan.lock);
+   return used;
+ }
++// Called only by the inline RU. Do not consume a different occasion or
++// an uncommitted grant. The radio worker has already correlated RO0.
++static _Thread_local int64_t skipped_tick;
++void airan_skipped(int64_t t){skipped_tick=t;}
++bool airan_confirmed_ro(int frame,int slot,int64_t tick) {
++  if (slot!=19 || frame!=ahead_frame || !preapproved_radio || !nr_b210_plan_wants(tick)) return false;
++  if(pthread_mutex_trylock(&plan.lock)) return false;
++  bool ok=plan.frame==frame && plan.sent && plan.attempted && staged_msg3.valid &&
++          plan.msg3==staged_msg3.key && plan.tc==staged_msg3.pdu.rnti &&
++          __atomic_load_n(&confirmed_prach_tick,__ATOMIC_ACQUIRE)==tick &&
++          __atomic_load_n(&confirmed_msg3_key,__ATOMIC_ACQUIRE)==plan.msg3+1;
++  pthread_mutex_unlock(&plan.lock);
++  return ok;
++}
++static inline void airan_copy(void *dst,const void *src,size_t n) {
++#ifdef __riscv_vector
++  unsigned char *a=dst; const unsigned char *b=src;
++  while(n){size_t k;
++    __asm__ volatile("vsetvli %0,%3,e8,m8,ta,ma\n\tvle8.v v8,(%2)\n\tvse8.v v8,(%1)"
++      :"=&r"(k):"r"(a),"r"(b),"r"(n):"memory","v8","v9","v10","v11","v12","v13","v14","v15");
++    a+=k;b+=k;n-=k;}
++#else
++  memcpy(dst,src,n);
++#endif
++}
+ static void prepare_next_rar(processingData_L1tx_t *tx, RU_t *ru) {
+   if (!ru || tx->slot_rx != 18 || tx->slot != 16 || !(tx->frame_rx & 1) || learned_rapid < 0 || ahead_frame >= 0
+       || !nr_b210_prach_only() || !nr_b210_calendar_live() || !getenv("OAI_B210_PLAN_RAR")
+@@ -1098,6 +1141,12 @@ static void dispatch_ready_msg3(processingData_L1tx_t *tx)
+   if (short_ready) phase_ready = true;
+   else if (!nr_b210_copy_grant_fft(tick, slot, ready, &phase_ready)) return;
+   const size_t grid_bytes = short_ready ? 7 * 512 * sizeof(c16_t) : sizeof(ready);
++  // Retry the nonblocking PDCCH prediction in parallel with UL demodulation
++  // if the earlier RAR-stage prediction missed the worker. No speculative TX.
++  if (staged_msg3.direct && getenv("OAI_B210_MSG4_DIRECT")) {
++    extern void nr_msg4_prepare_control(PHY_VARS_gNB *, unsigned);
++    nr_msg4_prepare_control(gNB,early_grant.rnti);
++  }
+   NR_gNB_PUSCH_job_t job;
+   if (staged_msg3.direct) {
+     if (!staged_msg3.valid || staged_msg3.key != early_grant.key || staged_msg3.pdu.rnti != early_grant.rnti) return;
+@@ -1112,8 +1161,8 @@ static void dispatch_ready_msg3(processingData_L1tx_t *tx)
+   early_grant.tick = 0;
+   const int64_t begin = rar_now_us();
+   c16_t *grid = gNB->common_vars.rxdataF[0] + (slot % RU_RX_SLOT_DEPTH) * 14 * 512;
+-  memcpy(saved,grid,grid_bytes);
+-  memcpy(grid,ready,grid_bytes);
++  airan_copy(saved,grid,grid_bytes);
++  airan_copy(grid,ready,grid_bytes);
+   if (!phase_ready) {
+     /* This isolated job demodulates only the one contiguous PUSCH. Include
+      * five guard PRBs for channel-estimation/vector tails. The full live
+@@ -1129,7 +1178,7 @@ static void dispatch_ready_msg3(processingData_L1tx_t *tx)
+   ind.frame = frame; ind.slot = slot; ind.module_id = gNB->Mod_id; ind.phy_id = gNB->CC_id;
+   ind.rach_ind.number_of_pdus = 0;
+   nr_b210_receive_msg3_job(gNB, frame, slot, &ind, &job);
+-  memcpy(grid,saved,grid_bytes);
++  airan_copy(grid,saved,grid_bytes);
+   const int counts = ind.crc_ind.number_crcs;
+   const int ok = counts == 1 && ind.crc_ind.crc_list[0].tb_crc_status == 0;
+   const int64_t phy_done = rar_now_us();
+@@ -1169,6 +1218,18 @@ void nr_run_inline_slot(processingData_L1tx_t *tx)
+     const int64_t slot_tick = tx->timestamp_tx + ru->ts_offset - cfg->command_line_sample_advance - cfg->tx_sample_advance;
+     __atomic_store_n(&reserved_rar_tick, slot_tick, __ATOMIC_RELEASE);
+   }
++  // Commit the matching, already-transmitted RAR before an early UL
++  // completion can skip the rest of this slot.
++  if (advanced && skipped_tick==packet_clock[0] &&
++      atomic_load_explicit(&tx->gNB->prach_l1rx_queue.read_idx,memory_order_acquire)==
++      atomic_load_explicit(&tx->gNB->prach_l1rx_queue.write_idx,memory_order_acquire) &&
++      airan_confirmed_ro(tx->frame_rx,tx->slot_rx,packet_clock[0])) {
++    skipped_tick=0;
++    finish_plan(tx->gNB->Mod_id);
++    dispatch_ready_msg3(tx);
++    LOG_I(PHY,"COH4_RO_REUSE frame=%d tick=%ld\n",tx->frame_rx,(long)packet_clock[0]);
++    return;
++  }
+   dispatch_ready_msg3(tx);
+   if (direct4.ru_skip) return;
+   const bool msg3_first = nr_b210_current_msg3(tx->frame_rx,tx->slot_rx);
+diff --git a/executables/nr-ru.c b/executables/nr-ru.c
+index 815ac988d0..7f9aae76d5 100644
+--- a/executables/nr-ru.c
++++ b/executables/nr-ru.c
+@@ -783,7 +783,7 @@ void *ru_thread(void *param)
+     LOG_D(PHY,"[RU_thread] read data: frame_rx = %d, tti_rx = %d\n", frame, slot);
+ 
+     AssertFatal(ru->fh_south_in, "No fronthaul interface at south port");
+-    const bool phase = trace_msg3 && !nr_b210_prach_only();
++    const bool phase = trace_msg3 && msg3_rx_reports < 32 && !nr_b210_prach_only();
+     struct timespec tphase;
+     int64_t i0 = 0, i1 = 0, i2 = 0;
+     if (phase) { clock_gettime(CLOCK_MONOTONIC, &tphase); i0 = (int64_t)tphase.tv_sec*1000000 + tphase.tv_nsec/1000; }
+@@ -855,8 +855,9 @@ void *ru_thread(void *param)
+         }
+ 
+         // In the windowed lab profile these are the Msg3 grant and HARQ UL slots.
+-      if (trace_msg3 && !nr_b210_prach_only() && (proc->tti_rx == 8 || proc->tti_rx == 18)) {
+-        if (msg3_rx_reports++ < 256)
++      if (trace_msg3 && (proc->tti_rx == 8 || proc->tti_rx == 18)
++          && nr_b210_current_msg3 && nr_b210_current_msg3(proc->frame_rx, proc->tti_rx)) {
++        if (msg3_rx_reports < 32)
+           LOG_I(NR_PHY, "B210_UL_RX frame=%d slot=%d tick=%ld full=%d\n", proc->frame_rx, proc->tti_rx,
+                 (long)proc->timestamp_rx, nr_b210_rx_valid());
+       }
+@@ -892,6 +893,14 @@ void *ru_thread(void *param)
+               { free_nr_prach_entry(&p); continue; }
+           }
+           nr_b210_save_trace(&p);
++          extern bool airan_confirmed_ro(int,int,int64_t);
++          extern void airan_skipped(int64_t);
++          if (inline_l1 && periodic_rach && p.nb_rx==1 && p.num_slots==1 &&
++              p.frame==now.f && p.slot==now.s && airan_confirmed_ro(p.frame,p.slot,p.packet_clock[0])) {
++            airan_skipped(p.packet_clock[0]);
++            free_nr_prach_entry(&p);
++            continue;
++          }
+         struct timespec ru_clock;
+         if (p.packet_clock[1]) {
+           clock_gettime(CLOCK_MONOTONIC, &ru_clock);
+@@ -935,7 +944,7 @@ void *ru_thread(void *param)
+         l1_sum += (int64_t)tphase.tv_sec*1000000 + tphase.tv_nsec/1000-i2;
+         mac_sum += nr_b210_slot_mac_us(); ++phase_slots;
+         if (proc->tti_rx == 8 || proc->tti_rx == 18) {
+-          if (msg3_rx_reports <= 256) LOG_I(NR_PHY, "RU_PHASE rx=%d.%d slots=%u io_us=%ld front_us=%ld l1_us=%ld mac_in_l1_us=%ld\n",proc->frame_rx,proc->tti_rx,phase_slots,(long)io_sum,(long)front_sum,(long)l1_sum,(long)mac_sum);
++          if (msg3_rx_reports++ < 32) LOG_I(NR_PHY, "RU_PHASE rx=%d.%d slots=%u io_us=%ld front_us=%ld l1_us=%ld mac_in_l1_us=%ld\n",proc->frame_rx,proc->tti_rx,phase_slots,(long)io_sum,(long)front_sum,(long)l1_sum,(long)mac_sum);
+           io_sum=front_sum=l1_sum=mac_sum=0; phase_slots=0;
+         }
+       } else { io_sum=front_sum=l1_sum=mac_sum=0; phase_slots=0; }
+diff --git a/executables/nr-softmodem.c b/executables/nr-softmodem.c
+index 855c99545b..1d98891815 100644
+--- a/executables/nr-softmodem.c
++++ b/executables/nr-softmodem.c
+@@ -352,6 +352,15 @@ int stop_L1(module_id_t gnb_id)
+   LOG_I(GNB_APP, "stopping nr-softmodem\n");
+   oai_exit = 1;
+ 
++  /* In the inline profile the RU is a producer for the gNB encoder
++   * queue too. Join before either pool destroys queue mutexes. */
++  const bool inline_ru = RC.nb_RU == 1 && RC.nb_nr_L1_inst == 1 &&
++                         getenv("OAI_B210_INLINE_L1") && getenv("OAI_B210_SINGLE_UE") &&
++                         ru->rfdevice.type == USRP_B200_DEV;
++  if (inline_ru) {
++    stop_RU(RC.nb_RU);
++    LOG_I(GNB_APP, "INLINE_RU_JOINED before gNB pool shutdown\n");
++  }
+   /* these tasks/layers need to pick up new configuration */
+   if (RC.nb_nr_L1_inst > 0)
+     stop_gNB(RC.nb_nr_L1_inst);
+@@ -373,7 +382,7 @@ int stop_L1(module_id_t gnb_id)
+     LOG_I(GNB_APP, "turned off RU ifdevice\n");
+   }
+ 
+-  if (RC.nb_RU > 0)
++  if (RC.nb_RU > 0 && !inline_ru)
+     stop_RU(RC.nb_RU);
+ 
+   /* release memory used by the RU/gNB threads (incomplete), after all
+diff --git a/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/nrLDPC_coding_segment_decoder.c b/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/nrLDPC_coding_segment_decoder.c
+index e4baa4e05c..6f2fcc9f28 100644
+--- a/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/nrLDPC_coding_segment_decoder.c
++++ b/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/nrLDPC_coding_segment_decoder.c
+@@ -94,6 +94,13 @@ typedef struct nrLDPC_decoding_parameters_s {
+ 
+ #include "nr_msg3_strong.h"
+ #include "nr_b2_data.h"
++#include "nr_b2_bulk.h"
++
++static inline bool b2_web_decode(void)
++{
++  const char *flag = getenv("OAI_B210_FAST_DATA");
++  return b2_ready && flag && !strcmp(flag, "1") && getenv("OAI_B210_SINGLE_UE") && getenv("OAI_B210_DATA_WINDOWS");
++}
+ 
+ static void nr_process_decode_segment(void *arg)
+ {
+@@ -159,6 +166,27 @@ static void nr_process_decode_segment(void *arg)
+ 
+   p_decoderParms->crc_type = crcType(rdata->C, A);
+   p_decoderParms->Kprime = lenWithCrc(rdata->C, A);
++  const int bulk_z = p_decoderParms->Z;
++  if (rdata->C == 1 && p_decoderParms->BG == 2 && Qm == 2 && rv_index == 0 && rdata->d_to_be_cleared
++      && b2_bulk_size(A, bulk_z) && K == 10 * bulk_z && Kprime == A + 16 && p_decoderParms->Kprime == Kprime
++      && E >= Kprime + 2 * bulk_z && b2_web_decode()) {
++    uint8_t candidate[480] __attribute__((aligned(32)));
++    const bool ok = b2_bulk_candidate(rdata->d, bulk_z, Kprime, candidate)
++                    && p_decoderParms->check_crc(candidate, Kprime, p_decoderParms->crc_type);
++    static _Thread_local unsigned attempts[2], good[2];
++    unsigned index = bulk_z == 384;
++    unsigned n = ++attempts[index];
++    good[index] += ok;
++    if (n == 1 || !(n % 32))
++      LOG_I(PHY, "B210_FAST_DATA z=%d attempts=%u crc_pass=%u fallback=%u\n", bulk_z, n, good[index], n - good[index]);
++    if (ok) {
++      memcpy(rdata->c, candidate, K / 8);
++      *rdata->decodeSuccess = true;
++      completed_task_ans(rdata->ans);
++      return;
++    }
++  }
++
+   // B2 data profile, single 111-byte QPSK TB. Rate recovery and TB CRC
+   // are identical to the ordinary decoder. No synthetic padding or ACK.
+   if (b2_ready && A == 888 && Kprime == B2_USED && K == B2_K && rdata->C == 1 && p_decoderParms->BG == 2
+@@ -302,7 +330,8 @@ int nrLDPC_prepare_TB_decoding(nrLDPC_slot_decoding_parameters_t *nrLDPC_slot_de
+     task_t t = {.func = &nr_process_decode_segment, .args = rdata};
+     if (t_info->cap == 1 && nrLDPC_TB_decoding_parameters->C == 1 &&
+         getenv("OAI_B210_RA_WORKERS") &&
+-        (nrLDPC_TB_decoding_parameters->A <= 256 || (b2_ready && nrLDPC_TB_decoding_parameters->A == 888)))
++        (nrLDPC_TB_decoding_parameters->A <= 256 || (b2_ready && nrLDPC_TB_decoding_parameters->A == 888)
++         || (decParams.BG == 2 && rdata->Qm == 2 && b2_bulk_size(rdata->A, decParams.Z) && b2_web_decode())))
+       t.func(t.args);
+     else
+       pushTpool(nrLDPC_slot_decoding_parameters->threadPool, t);
+diff --git a/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/nr_b2_bulk.h b/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/nr_b2_bulk.h
+new file mode 100644
+index 0000000000..11b96466d5
+--- /dev/null
++++ b/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/nr_b2_bulk.h
+@@ -0,0 +1,81 @@
++/* SPDX-License-Identifier: LicenseRef-CSSL-1.0 */
++#pragma once
++#include <stdbool.h>
++#include <stdint.h>
++#include <string.h>
++
++/* BG2, first four check rows (TS 38.212 table 5.3.2-3), lifted shifts
++ * reduced modulo Zc. A row means XOR(column[c][(r+shift[c])%Zc]) == 0.
++ * Only the two tested RV0 geometries are eligible. Columns 0 and 1
++ * are punctured, but rows 1 and 3 each contain just one unknown. */
++static const int16_t b2_bulk_h[2][4][14] = {
++  { // Zc=208, 253 bytes
++    {143, 19,176,165, -1, -1,196, -1, -1, 13, 0, 0,-1,-1},
++    { 18, -1, -1, 27,  3,102,185, 17, 14,180,-1, 0, 0,-1},
++    {126,163, -1, 47,183, -1, -1, -1,132, -1, 1,-1, 0, 0},
++    { -1, 36, 48, -1, 18,111,203,  3,191,160, 0,-1,-1, 0},
++  },
++  { // Zc=384, 453 bytes
++    {174, 97,166, 66, -1, -1, 71, -1, -1,172, 0, 0,-1,-1},
++    { 27, -1, -1, 36, 48, 92, 31,187,185,  3,-1, 0, 0,-1},
++    { 25,114, -1,117,110, -1, -1, -1,114, -1, 1,-1, 0, 0},
++    { -1,136,175, -1,113, 72,123,118, 28,186, 0,-1,-1, 0},
++  }
++};
++
++static inline bool b2_bulk_size(int a, int z)
++{
++  return (a == 2024 && z == 208) || (a == 3624 && z == 384);
++}
++
++static inline void b2_xor_rotated(uint8_t *restrict dst, const uint8_t *restrict src, int shift, int z)
++{
++  // Two contiguous ranges avoid divides in the hot loop and vectorize on RVV.
++  for (int i = 0; i < z - shift; i++)
++    dst[i] ^= src[shift + i];
++  for (int i = 0; i < shift; i++)
++    dst[z - shift + i] ^= src[i];
++}
++
++/* No writes to the HARQ buffer. Return a candidate only after the two
++ * independent syndrome checks; the caller must still verify the TB CRC. */
++static bool b2_bulk_candidate(const int16_t *llr, int z, int used, uint8_t *out)
++{
++  if (!b2_bulk_size(used - 16, z))
++    return false;
++  const int16_t (*h)[14] = b2_bulk_h[z == 384];
++  uint8_t bits[14 * 384] __attribute__((aligned(32)));
++  uint8_t syndrome[384] __attribute__((aligned(32)));
++  memset(bits + used, 0, 10 * z - used);
++  unsigned erasures = 0;
++  for (int i = 2 * z; i < used; i++) {
++    bits[i] = llr[i - 2 * z] < 0;
++    erasures |= llr[i - 2 * z] == 0;
++  }
++  for (int i = 10 * z; i < 14 * z; i++) {
++    bits[i] = llr[i - 2 * z] < 0;
++    erasures |= llr[i - 2 * z] == 0;
++  }
++  if (erasures)
++    return false;
++  for (int c = 0; c < 2; c++) {
++    const int16_t *row = h[1 + 2 * c];
++    uint8_t *dst = bits + c * z;
++    memset(dst, 0, z);
++    for (int k = 2; k < 14; k++)
++      if (row[k] >= 0)
++        b2_xor_rotated(dst, bits + k * z, (row[k] - row[c] + z) % z, z);
++  }
++  for (int r = 0; r < 4; r += 2) {
++    memset(syndrome, 0, z);
++    for (int k = 0; k < 14; k++)
++      if (h[r][k] >= 0)
++        b2_xor_rotated(syndrome, bits + k * z, h[r][k], z);
++    if (memchr(syndrome, 1, z))
++      return false;
++  }
++  memset(out, 0, 10 * z / 8);
++  for (int i = 0; i < used; i++)
++    out[i >> 3] |= bits[i] << (7 - (i & 7));
++  return true;
++}
+diff --git a/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/tests/test_b2_bulk.c b/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/tests/test_b2_bulk.c
+new file mode 100644
+index 0000000000..d9ad0a8d6e
+--- /dev/null
++++ b/openair1/PHY/CODING/nrLDPC_coding/nrLDPC_coding_segment/tests/test_b2_bulk.c
+@@ -0,0 +1,49 @@
++/* SPDX-License-Identifier: LicenseRef-CSSL-1.0 */
++#ifdef NDEBUG
++#undef NDEBUG
++#endif
++#include <assert.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include "../nr_b2_bulk.h"
++#include "openair1/PHY/CODING/nrLDPC_encoder/Gen_shift_value.h"
++
++int main(void)
++{
++  srand(192);
++  for (int t = 0; t < 2; t++) {
++    const int z = t ? 384 : 208, used = t ? 3640 : 2040;
++    const short *gen = t ? Gen_shift_values_BG2_Z_384 : Gen_shift_values_BG2_Z_208;
++    for (int trial = 0; trial < 80; trial++) {
++      uint8_t data[3840] = {0}, out[480];
++      int16_t llr[12 * 384] = {0};
++      for (int i = 0; i < used; i++)
++        data[i] = rand() & 1;
++      for (int i = 2 * z; i < used; i++)
++        llr[i - 2 * z] = data[i] ? -62 : 62;
++      // Independent OAI encoder shift table, not the parity-check rows.
++      for (int i = 0; i < 4 * z; i++) {
++        int p = 0;
++        for (int k = 0; k < 10; k++) {
++          int idx = i / z * 10 + k;
++          for (int j = 0; j < no_shift_values_BG2[idx]; j++) {
++            int s = gen[pointer_shift_values_BG2[idx] + j];
++            p ^= data[k * z + (i + s + 1) % z];
++          }
++        }
++        llr[8 * z + i] = p ? -90 : 90;
++      }
++      assert(b2_bulk_candidate(llr, z, used, out));
++      for (int i = 0; i < 10 * z; i++)
++        assert(((out[i / 8] >> (7 - i % 8)) & 1) == data[i]);
++      assert(!b2_bulk_candidate(llr, z, used - 8, out));
++      llr[8 * z + trial] *= -1;
++      assert(!b2_bulk_candidate(llr, z, used, out));
++      llr[8 * z + trial] *= -1;
++      llr[trial] = 0;
++      assert(!b2_bulk_candidate(llr, z, used, out));
++    }
++    printf("BG2 Z=%d: 80 exact, 80 parity errors, 80 erasures, 80 size mismatches PASS\n", z);
++  }
++  return 0;
++}
+diff --git a/openair1/PHY/NR_TRANSPORT/nr_ulsch_decoding.c b/openair1/PHY/NR_TRANSPORT/nr_ulsch_decoding.c
+index e303611217..42bd96db40 100644
+--- a/openair1/PHY/NR_TRANSPORT/nr_ulsch_decoding.c
++++ b/openair1/PHY/NR_TRANSPORT/nr_ulsch_decoding.c
+@@ -7,6 +7,7 @@
+  */
+ 
+ // [from gNB coding]
++#include "common/utils/b210_data_window.h"
+ #include "PHY/defs_gNB.h"
+ #include "PHY/CODING/coding_extern.h"
+ #include "PHY/CODING/coding_defs.h"
+@@ -222,6 +223,14 @@ int nr_ulsch_decoding(PHY_VARS_gNB *phy_vars_gNB,
+ #endif
+ 
+     TB_parameters->max_ldpc_iterations = ulsch->max_ldpc_iterations;
++    // A low-margin, large data TB can otherwise block the next B2 capture
++    // for hundreds of ms. Retain normal CRC checking and HARQ combining.
++    extern unsigned nr_b210_connected_rnti(void) __attribute__((weak));
++    if (b210_data_option("OAI_B210_UL_GUARD") && nr_b210_connected_rnti && nr_b210_connected_rnti() == pusch_pdu->rnti
++        && pusch_pdu->bwp_size == 24 && pusch_pdu->pusch_data.tb_size >= 100) {
++      const int margin = dB_fixed_x10(pusch->ulsch_power_tot) - dB_fixed_x10(pusch->ulsch_noise_power_tot);
++      TB_parameters->max_ldpc_iterations = b210_ul_budget(ulsch->max_ldpc_iterations, pusch_pdu->rb_size, margin);
++    }
+     TB_parameters->rv_index = pusch_pdu->pusch_data.rv_index;
+     TB_parameters->tbslbrm = pusch_pdu->maintenance_parms_v3.tbSizeLbrmBytes;
+     TB_parameters->abort_decode = &harq_process->abort_decode;
+diff --git a/openair1/PHY/NR_TRANSPORT/nr_ulsch_demodulation.c b/openair1/PHY/NR_TRANSPORT/nr_ulsch_demodulation.c
+index 22c13ff297..85a895cb96 100644
+--- a/openair1/PHY/NR_TRANSPORT/nr_ulsch_demodulation.c
++++ b/openair1/PHY/NR_TRANSPORT/nr_ulsch_demodulation.c
+@@ -3,6 +3,7 @@
+  */
+ 
+ #include "PHY/defs_gNB.h"
++#include "common/utils/b210_data_window.h"
+ #include "PHY/phy_extern.h"
+ #include "nfapi_nr_interface_scf.h"
+ #include "nr_transport_proto.h"
+@@ -762,18 +763,19 @@ static rate_match_info_uci_t get_uci_on_pusch_info(const nfapi_nr_pusch_pdu_t *p
+ extern bool nr_b210_current_msg3(int, int) __attribute__((weak));
+ extern unsigned nr_b210_connected_rnti(void) __attribute__((weak));
+ 
+-/* A PHY grant precedes LCID demultiplexing. Restrict batching to the exact
+- * connected B2 data allocation, never change the coded bits or HARQ state. */
++/* This controls symbol grouping only, never LDPC or HARQ. */
+ bool nr_b210_batch_data_pusch(const nfapi_nr_pusch_pdu_t *pdu)
+ {
+-  return pdu->rb_size == 13 && pdu->rb_start == 0 && pdu->nr_of_symbols == 13 && pdu->start_symbol_index == 0
+-         && pdu->bwp_size == 24 && pdu->subcarrier_spacing == 1 && pdu->nrOfLayers == 1 && pdu->mcs_index == 3
+-         && pdu->qam_mod_order == 2 && pdu->pusch_data.tb_size == 111 && pdu->pusch_data.rv_index == 0
+-         && pdu->rnti && nr_b210_connected_rnti && nr_b210_connected_rnti() == pdu->rnti
+-         && getenv("OAI_B210_DATA_WINDOWS") && getenv("OAI_B210_SINGLE_UE");
++  if (pdu->rb_start || pdu->nr_of_symbols != 13 || pdu->start_symbol_index || pdu->bwp_size != 24
++      || pdu->subcarrier_spacing != 1 || pdu->nrOfLayers != 1 || pdu->qam_mod_order != 2
++      || pdu->pusch_data.rv_index || !pdu->rnti || !nr_b210_connected_rnti || nr_b210_connected_rnti() != pdu->rnti)
++    return false;
++  if (pdu->rb_size == 13 && pdu->mcs_index == 3 && pdu->pusch_data.tb_size == 111)
++    return getenv("OAI_B210_DATA_WINDOWS") && getenv("OAI_B210_SINGLE_UE");
++  return pdu->pusch_data.tb_size > 111 && pdu->rb_size >= 13 && pdu->rb_size <= 24 && pdu->mcs_index >= 3
++         && pdu->mcs_index <= 8 && pdu->param_v4.numSpatialStreamIndices == 1 && b210_data_option("OAI_B210_GROUP_DATA");
+ }
+ 
+-
+ int nr_rx_pusch_group_tp(PHY_VARS_gNB *gNB,
+                          NR_gNB_PUSCH **pusch_vars_group,
+                          const nfapi_nr_pusch_pdu_t **rel15_ul_group,
+diff --git a/openair1/PHY/NR_TRANSPORT/pucch_rx.c b/openair1/PHY/NR_TRANSPORT/pucch_rx.c
+index 12aca6cd82..c7c8d4142a 100644
+--- a/openair1/PHY/NR_TRANSPORT/pucch_rx.c
++++ b/openair1/PHY/NR_TRANSPORT/pucch_rx.c
+@@ -6,6 +6,7 @@
+  * \brief Top-level routines for decoding the PUCCH physical channel
+  */
+ #include "PHY/defs_RU.h"
++#include "common/utils/b210_data_window.h"
+ #include "nr_common.h"
+ #include <stdio.h>
+ #include <string.h>
+@@ -360,6 +361,16 @@ void nr_decode_pucch0(PHY_VARS_gNB *gNB,
+             xrtmag_next_dBtimes10);
+     }
+   }
++  if (pucch_pdu->bit_len_harq && b210_data_option("OAI_B210_DATA_TRACE")) {
++    static _Thread_local unsigned counts[2];
++    const unsigned n = ++counts[no_conf];
++    if (n <= 6 || n % 32 == 0)
++      LOG_I(PHY, "B210_UCI rx=%d.%d rnti=%04x sym=%d+%d bits=%d sr=%d prb=%d,%d power10=%d n0=%d,%d "
++                 "snr10=%d threshold10=%d peaks10=%d,%d low_conf=%d n=%u\n",
++            frame, slot, pucch_pdu->rnti, pucch_pdu->start_symbol_index, nb_symbols, pucch_pdu->bit_len_harq,
++            pucch_pdu->sr_flag, prb_offset[0], prb_offset[1], pucch_power_dBtimes10, pucch0_n00, pucch0_n01,
++            SNRtimes10, gNB->pucch0_thres, xrtmag_dBtimes10, xrtmag_next_dBtimes10, no_conf, n);
++  }
+   gNB->bad_pucch += no_conf;
+   // first bit of bitmap for sr presence and second bit for acknack presence
+   uci_pdu->pduBitmap = pucch_pdu->sr_flag | ((pucch_pdu->bit_len_harq > 0) << 1);
+diff --git a/openair1/SCHED_NR/nr_ru_procedures.c b/openair1/SCHED_NR/nr_ru_procedures.c
+index 67d6dc25e2..dfb2fdb66d 100644
+--- a/openair1/SCHED_NR/nr_ru_procedures.c
++++ b/openair1/SCHED_NR/nr_ru_procedures.c
+@@ -368,7 +368,12 @@ void nr_feptx_tp(RU_t *ru, int frame_tx, int slot)
+         short_burst.rnti=msg4; short_burst.count=slot_samples;
+         short_burst.window=end<slot_samples ? end : slot_samples;
+         job.startSymbol=count; job.numSymbols=14-count;
+-        render_rar_symbols(&job,NULL);
++        // Transform only through the last occupied symbol, clear all tail samples.
++        if (used>=count && last<=slot_samples && count>=0) {
++          job.numSymbols=used-count;
++          render_rar_symbols(&job,inline_symbols);
++          memset(out+last,0,(slot_samples-last)*sizeof(*out));
++        } else render_rar_symbols(&job,NULL);
+       } else render_rar_symbols(&job, inline_symbols);
+       stop_meas(&ru->ofdm_mod_stats);
+       if (rar && !announced) {
+diff --git a/openair1/SCHED_NR/phy_procedures_nr_gNB.c b/openair1/SCHED_NR/phy_procedures_nr_gNB.c
+index 3fb5b8e130..e7225e8506 100644
+--- a/openair1/SCHED_NR/phy_procedures_nr_gNB.c
++++ b/openair1/SCHED_NR/phy_procedures_nr_gNB.c
+@@ -3,6 +3,7 @@
+  */
+ 
+ #include "common/utils/b210_ra_time.h"
++#include "common/utils/b210_data_window.h"
+ #include "SCHED_NR/nr_rar_timing.h"
+ #include "common/utils/fsn.h"
+ #include "PHY/defs_gNB.h"
+@@ -629,9 +630,10 @@ static void nr_fill_indication(const PHY_VARS_gNB *gNB,
+   crc->ul_cqi = get_pusch_cqi(pusch, frame, slot_rx);
+   crc->timing_advance = get_pusch_ta(gNB, stats, pusch, frame, slot_rx);
+   if (getenv("OAI_B210_PLAN_RAR"))
+-    LOG_I(NR_PHY,"B210_CRC rx=%d.%d rnti=%04x crc_ok=%d dtx=%d mcs=%d rb=%d+%d symbols=%d+%d tbs=%u ta=%d cqi=%d\n",
++    LOG_I(NR_PHY,"B210_CRC rx=%d.%d rnti=%04x crc_ok=%d dtx=%d mcs=%d rb=%d+%d symbols=%d+%d tbs=%u ta=%d cqi=%d pid=%u rv=%u\n",
+           frame,slot_rx,pusch_pdu->rnti,!crc->tb_crc_status,dtx_flag,pusch_pdu->mcs_index,pusch_pdu->rb_start,pusch_pdu->rb_size,
+-          pusch_pdu->start_symbol_index,pusch_pdu->nr_of_symbols,pusch_pdu->pusch_data.tb_size,crc->timing_advance,crc->ul_cqi);
++          pusch_pdu->start_symbol_index,pusch_pdu->nr_of_symbols,pusch_pdu->pusch_data.tb_size,crc->timing_advance,crc->ul_cqi,
++          pusch_pdu->pusch_data.harq_process_id,pusch_pdu->pusch_data.rv_index);
+   // in terms of dBFS range -128 to 0 with 0.1 step
+   crc->rssi = (dtx_flag == 0) ? get_pusch_rssi(pusch, pusch_pdu->param_v4.numSpatialStreamIndices) : 0;
+ 
+@@ -1339,13 +1341,17 @@ static int handle_pusch_job_trigger(PHY_VARS_gNB *gNB, const NR_gNB_PUSCH_job_t
+   }
+   /* (re-)initialize this PUSCH context from job data */
+   NR_gNB_ULSCH_t *ulsch = &gNB->ulsch[ULSCH_id];
++  // If the initial window was never captured, the first received RV may
++  // be a retransmission in a recycled buffer. Do not combine unrelated TBs.
++  extern unsigned nr_b210_connected_rnti(void) __attribute__((weak));
++  const bool empty_window = !ulsch->active && nr_b210_connected_rnti && nr_b210_connected_rnti() == pdu->rnti;
+   ulsch->active = true;
+   ulsch->frame = job->frame;
+   ulsch->slot = job->slot;
+   ulsch->rnti = pdu->rnti;
+   ulsch->harq_pid = pid;
+   ulsch->harq_process->ulsch_pdu = job->pusch_pdu;
+-  if (pdu->pusch_data.new_data_indicator) {
++  if (pdu->pusch_data.new_data_indicator || empty_window) {
+     ulsch->harq_process->harq_to_be_cleared = true;
+     ulsch->harq_process->round = 0;
+   } else {
+@@ -1443,9 +1449,13 @@ static int receive_ul_jobs(PHY_VARS_gNB *gNB, int frame_rx, int slot_rx, NR_UL_I
+ 
+   // Group the jobs using group index
+   static _Thread_local unsigned data_grants;
+-  const bool sample_data = !timing_msg3 && n_pusch_jobs == 1 && frame_parms->nb_antennas_rx == 1
+-                           && gNB->threadPool.len_thr >= 2 && nr_b210_batch_data_pusch
+-                           && nr_b210_batch_data_pusch(&pusch[0].pusch_pdu) && (data_grants++ & 31u) == 0;
++  const bool one_data = !timing_msg3 && n_pusch_jobs == 1 && frame_parms->nb_antennas_rx == 1;
++  const bool grouped = one_data && gNB->threadPool.len_thr >= 2 && nr_b210_batch_data_pusch
++                       && nr_b210_batch_data_pusch(&pusch[0].pusch_pdu);
++  const bool large = one_data && pusch[0].pusch_pdu.pusch_data.tb_size > 111;
++  static _Thread_local unsigned large_grants;
++  const bool sample_data = large ? (b210_data_option("OAI_B210_DATA_TRACE") && (large_grants++ & 15u) == 0)
++                                 : (grouped && (data_grants++ & 31u) == 0);
+   const bool phase_timing = timing_msg3 || sample_data;
+   int64_t demod_start = phase_timing ? b210_ra_clock(CLOCK_MONOTONIC) : 0;
+   int64_t demod_cpu = timing_msg3 ? b210_ra_clock(CLOCK_THREAD_CPUTIME_ID) : 0;
+@@ -1494,8 +1504,9 @@ static int receive_ul_jobs(PHY_VARS_gNB *gNB, int frame_rx, int slot_rx, NR_UL_I
+     int64_t ldpc_cpu = timing_msg3 ? b210_ra_clock(CLOCK_THREAD_CPUTIME_ID) : 0;
+     int ret_nr_ulsch_procedures = nr_ulsch_procedures(gNB, frame_rx, slot_rx, ulsch_idx_to_decode, num_pusch, UL_INFO);
+     if (sample_data)
+-      LOG_I(PHY, "B210_DATA_PHASE rx=%d.%d n=%u demod_wall_us=%ld decode_wall_us=%ld\n",
+-            frame_rx, slot_rx, data_grants, (long)(ldpc_start - demod_start),
++      LOG_I(PHY, "B210_DATA_PHASE rx=%d.%d n=%u tbs=%u grouped=%d demod_wall_us=%ld decode_wall_us=%ld\n",
++            frame_rx, slot_rx, large ? large_grants : data_grants, (unsigned)pusch[0].pusch_pdu.pusch_data.tb_size,
++            grouped, (long)(ldpc_start - demod_start),
+             (long)(b210_ra_clock(CLOCK_MONOTONIC) - ldpc_start));
+     if (timing_msg3)
+       LOG_I(PHY, "MSG3_PHY_PHASE rx=%d.%d demod_wall_us=%ld demod_cpu_us=%ld decode_wall_us=%ld decode_cpu_us=%ld\n",
+diff --git a/openair2/LAYER2/NR_MAC_gNB/b210_burst.h b/openair2/LAYER2/NR_MAC_gNB/b210_burst.h
+new file mode 100644
+index 0000000000..5f7ca5af9f
+--- /dev/null
++++ b/openair2/LAYER2/NR_MAC_gNB/b210_burst.h
+@@ -0,0 +1,32 @@
++/*
++ * SPDX-License-Identifier: LicenseRef-CSSL-1.0
++ */
++
++#ifndef NR_MAC_B210_BURST_H
++#define NR_MAC_B210_BURST_H
++
++#include <stdbool.h>
++#include <stdlib.h>
++#include <string.h>
++
++/* Opt in only on the 24-PRB single-UE B2 profile. */
++static inline bool b210_burst_enabled(int prbs)
++{
++  const char *burst = prbs == 24 ? getenv("OAI_B210_BURST") : NULL;
++  return burst && !strcmp(burst, "1") && getenv("OAI_B210_SINGLE_UE") && getenv("OAI_B210_DATA_WINDOWS");
++}
++
++/* Sparse grants seldom reach four TBs per 100 ms. Keep the ordinary MCS
++ * history for small packets. For queued data only, allow a higher QPSK
++ * rate after four first transmissions, backing off with measured BLER. */
++static inline int b210_burst_mcs(int base, int ceiling, float bler, unsigned long long first_tx)
++{
++  if (first_tx < 4 || !(bler >= 0 && bler < 0.16f))
++    return base;
++  int target = bler < 0.06f ? 8 : bler < 0.11f ? 6 : 4;
++  if (target > ceiling)
++    target = ceiling;
++  return target > base ? target : base;
++}
++
++#endif
+diff --git a/openair2/LAYER2/NR_MAC_gNB/b210_data_window.h b/openair2/LAYER2/NR_MAC_gNB/b210_data_window.h
+new file mode 100644
+index 0000000000..78b6fd025b
+--- /dev/null
++++ b/openair2/LAYER2/NR_MAC_gNB/b210_data_window.h
+@@ -0,0 +1,35 @@
++/* SPDX-License-Identifier: LicenseRef-CSSL-1.0 */
++#ifndef OAI_B210_DATA_WINDOW_H
++#define OAI_B210_DATA_WINDOW_H
++
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++
++static inline bool b210_data_option(const char *name)
++{
++  const char *value = getenv(name);
++  return value && !strcmp(value, "1") && getenv("OAI_B210_DATA_WINDOWS") && getenv("OAI_B210_SINGLE_UE");
++}
++
++/* A B2 capture starts at tick 58700 in each 76800-tick period. Slots
++ * 8 and 9 are complete. Only symbols 10..13 of slot 7 are available.
++ * The radio requires at least 1 ms for timed RX; reserve 3 ms here. */
++static inline bool b210_k1_capture(int slot, int first, int count, int64_t lead_us)
++{
++  const int phase = slot % 10;
++  const int before_slot = (phase * 7680 - 58700) * 100 / 1536;
++  return phase >= 7 && first >= (phase == 7 ? 10 : 0) && count > 0 && first + count <= 14
++         && lead_us >= 3000 + before_slot;
++}
++
++/* Feedback is consumed in grant order. Reject earlier targets, including
++ * across the SFN wrap, but allow two bits in one legal PUCCH occasion. */
++static inline bool b210_k1_in_order(int frame, int slot, int prev_frame, int prev_slot)
++{
++  const int diff = (frame - prev_frame) * 20 + slot - prev_slot;
++  return (diff + 20480) % 20480 < 10240;
++}
++
++#endif
+diff --git a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler.c b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler.c
+index 649c9c574c..3408527189 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler.c
+@@ -175,6 +175,7 @@ void gNB_dlsch_ulsch_scheduler(module_id_t module_idP, const int cell_id, frame_
+       NR_UE_info_t *ue = find_nr_UE(&gNB->UE_info, nr_b210_connected_rnti());
+       if (ue && previous_cell == cell && previous >= 0) {
+         int cutoff = (frame + 1024 - 2) % 1024;
++        nr_expire_ul_feedback_before(cell, cutoff, slot, ue);
+         nr_expire_dl_feedback_before(cutoff, slot, ue, cell->dl_bler.harq_round_max);
+         /* PUCCH reservations refer to future RF slots. A skipped occasion can
+          * occupy the same ring entry as the next valid SR or HARQ feedback. */
+@@ -279,7 +280,22 @@ void gNB_dlsch_ulsch_scheduler(module_id_t module_idP, const int cell_id, frame_
+   start_meas(&cell->schedule_ulsch);
+   extern int64_t nr_b210_connected_tx_lead_us(int, int) __attribute__((weak));
+   const int64_t ul_lead = nr_b210_connected_tx_lead_us ? nr_b210_connected_tx_lead_us(frame, slot) : INT64_MAX;
+-  if (ul_lead >= 20000)
++  // Sparse single-UE B210: an S-slot DCI usually gives just 3 symbols.
++  // Prefer the next full UL opportunity when the RF clock has margin.
++  // Keep every other opportunity eligible to prevent starvation on jumps.
++  static _Thread_local unsigned last_short_rnti;
++  static _Thread_local int deferred_short;
++  unsigned owner = nr_b210_connected_rnti ? nr_b210_connected_rnti() : 0;
++  if (owner != last_short_rnti) { deferred_short = 0; last_short_rnti = owner; }
++  bool defer = false;
++  if (owner && slots_frame == 20 && ul_lead != INT64_MAX && ul_lead >= 20000
++      && getenv("OAI_B210_SINGLE_UE") && getenv("OAI_B210_CONNECTED_WINDOWS")) {
++    if (slot % 10 == 7 && ul_lead >= 50000 && !deferred_short) {
++      deferred_short = 1;
++      defer = true;
++    } else if (slot % 10 == 7 || slot % 10 == 0) deferred_short = 0;
++  }
++  if (!defer && ul_lead >= 20000)
+     nr_schedule_ulsch(gNB, cell, frame, slot, &sched_info->UL_dci_req);
+   stop_meas(&cell->schedule_ulsch);
+ 
+diff --git a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_RA.c b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_RA.c
+index 01191534d5..96887bf92e 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_RA.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_RA.c
+@@ -2050,7 +2050,11 @@ static bool nr_generate_Msg2(gNB_MAC_INST *nr_mac,
+         scc->uplinkConfigCommon->initialUplinkBWP->rach_ConfigCommon->choice.setup->ra_ContentionResolutionTimer,
+         *ul_bwp->tdaList_Common->list.array[ra->Msg3_tda_id]->k2 + get_NTN_Koffset(scc),
+         ul_bwp->scs);
+-
++    // A first RAR has no precomputed-grant commit callback. Bound the wait
++    // even if the USB RX path never produces a CRC indication.
++    if (ul_bwp->scs == 1 && getenv("OAI_B210_SINGLE_UE") && getenv("OAI_B210_RA_RECOVERY")
++        && !(nr_b210_preparing && nr_b210_preparing()) && !ra->b210_msg3_deadline_us)
++      ra->b210_msg3_deadline_us = b210_ra_clock(CLOCK_MONOTONIC) + (int64_t)ra->contention_resolution_timer * 1000;
+   }
+ 
+   tx_req->PDU_index = pduindex;
+@@ -2434,7 +2438,12 @@ bool nr_check_Msg4_MsgB_Ack(gNB_MAC_INST *nr_mac, nr_cell_sched_t *cell, frame_t
+             UE->CellGroup ? "UE Connected" : "UE Rejected");
+       if (UE->CellGroup) {
+         // we configure the UE using common search space with DCIX0 while waiting for a reconfiguration
+-        if (ra->b210_msg4_identity_only) UE->b210_setup_state = B210_SETUP_COMMON;
++        if (ra->b210_msg4_identity_only) {
++          UE->b210_setup_state = B210_SETUP_COMMON;
++          // If RLC never supplies CCCH, still let the normal UL failure
++          // procedure retire this identity before the next setup attempt.
++          UE->UE_sched_ctrl.b210_ccch_probe_us = b210_ra_clock(CLOCK_MONOTONIC) + 1400000;
++        }
+       configure_UE_BWP(cell, scc, UE, false, NR_SearchSpace__searchSpaceType_PR_common, -1, -1);
+                 // RRCSetup remains owned by RLC until an ordinary PDSCH sends SRB0.
+         // The connected scheduler starts in the common search space above.
+@@ -2554,6 +2563,10 @@ void nr_schedule_RA(gNB_MAC_INST *mac,
+         bool requested = false;
+         if (UE->CellGroup) // request if we did not reject the UE
+           requested = nr_mac_request_release_ue(mac, UE->rnti);
++        // Access UEs are not serviced by the connected-UE SRB1 timer.
++        // Retire this temporary RNTI on the CU release command.
++        if (requested && getenv("OAI_B210_SINGLE_UE") && getenv("OAI_B210_RA_RECOVERY") && getenv("OAI_B210_MSG4_AIR"))
++          ra->b210_msg4_release_pending = true;
+         if (!requested)
+           to_release[num_release++] = UE->rnti;
+         continue;
+diff --git a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_dlsch.c b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_dlsch.c
+index 833c3988c5..865fc508cb 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_dlsch.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_dlsch.c
+@@ -7,6 +7,7 @@
+  */
+ 
+ #include "common/utils/nr/nr_common.h"
++#include "common/utils/b210_data_window.h"
+ /*MAC*/
+ #include "LAYER2/NR_MAC_COMMON/nr_mac.h"
+ #include "nr_mac_gNB.h"
+@@ -1264,6 +1265,20 @@ void post_process_dlsch(gNB_MAC_INST *nr_mac,
+   NR_tda_info_t *tda_info = &sched_pdsch->tda_info;
+   NR_pdsch_dmrs_t *dmrs_parms = &sched_pdsch->dmrs_parms;
+   NR_sched_pucch_t *pucch = sched_pdsch->pucch_allocation >= 0 ? &sched_ctrl->sched_pucch[sched_pdsch->pucch_allocation] : NULL;
++  if (pucch && UE->b210_setup_state == B210_SETUP_IDLE && UE->current_UL_BWP.BWPSize == 24
++      && cell->frame_structure.numb_slots_frame == 20 && cell->frame_structure.numb_slots_period == 10) {
++    extern void nr_b210_prearm_data_ack(unsigned, int, int, int) __attribute__((weak));
++    if (nr_b210_prearm_data_ack && b210_data_option("OAI_B210_DATA_K1"))
++      nr_b210_prearm_data_ack(rnti, pucch->frame, pucch->ul_slot, pucch->start_symb);
++    if (b210_data_option("OAI_B210_DATA_TRACE")) {
++      static _Thread_local unsigned reports;
++      if (++reports <= 8 || reports % 16 == 0)
++        LOG_I(NR_MAC, "B210_DL_ACK_PLAN tx=%d.%d rx=%d.%d rnti=%04x pid=%d round=%d tbs=%u mcs=%d "
++                      "k1_index=%u sym=%d+%d dai=%u n=%u\n",
++              frame, slot, pucch->frame, pucch->ul_slot, rnti, current_harq_pid, harq->round, TBS, sched_pdsch->mcs,
++              pucch->timing_indicator, pucch->start_symb, pucch->nr_of_symb, pucch->dai_c, reports);
++    }
++  }
+   UE->mac_stats.dl.rounds[harq->round]++;
+   int tpc = nr_mac_get_tpc(&sched_ctrl->pucch_pc);
+   LOG_D(NR_MAC,
+diff --git a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_dlsch_default_policies.c b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_dlsch_default_policies.c
+index db06de77db..8ae97fa636 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_dlsch_default_policies.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_dlsch_default_policies.c
+@@ -13,6 +13,8 @@
+  */
+ 
+ #include "common/utils/nr/nr_common.h"
++#include "b210_burst.h"
++#include "common/utils/b210_data_window.h"
+ #include "gNB_scheduler_dlsch_default_policies.h"
+ /*MAC*/
+ #include "nr_mac_gNB.h"
+@@ -167,6 +169,18 @@ void nr_dl_mcs_select_default(const nr_cell_sched_t *cell, nr_dl_candidate_t *ca
+      * policy rejects this slot (failed CCE, no free RBs, etc.). */
+     if (!cand->is_retx)
+       cand->UE->UE_sched_ctrl.dl_bler_stats.mcs = mcs;
++    /* Do not change CCCH, SRB, mixed control/data, or HARQ retransmissions. */
++    if (!cand->is_retx && cand->pending_bytes > 128 && b210_burst_enabled(cand->bwp_size)
++        && cand->UE->b210_setup_state == B210_SETUP_IDLE && !cand->pending_bytes_per_lcid[0]
++        && !cand->pending_bytes_per_lcid[1] && !cand->pending_bytes_per_lcid[2] && !cand->pending_bytes_per_lcid[3]) {
++      const int cap = min(cand->max_mcs, 7);
++      cand->sched_pdsch.mcs = b210_burst_mcs(mcs, cap, cand->bler, cand->UE->mac_stats.dl.rounds[0]);
++      if (cand->mcs_table == 0 && b210_data_option("OAI_B210_DL_WEB")) {
++        const NR_UE_sched_ctrl_t *sc = &cand->UE->UE_sched_ctrl;
++        cand->sched_pdsch.mcs = b210_dl_web_mcs(cand->sched_pdsch.mcs, cand->max_mcs,
++                                                sc->b210_drb_nacks, sc->b210_drb_samples, sc->b210_f0_misses);
++      }
++    }
+   }
+ }
+ 
+diff --git a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_primitives.c b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_primitives.c
+index 12a49fabaa..b844483810 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_primitives.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_primitives.c
+@@ -4764,6 +4764,17 @@ void nr_mac_signal_dtx(nr_power_control_t *pc)
+   pc->tpc_in_flight = max(pc->tpc_in_flight - 1.0f, -5.0f); // TODO threshold good?
+ }
+ 
++int nr_b210_probe_tpc(nr_power_control_t *pc)
++{
++  // Never infer a power decrease from stale feedback. Require measured
++  // RSSI headroom, and account for the step in the usual closed loop.
++  if (pc->avg_rssi <= 0 || pc->avg_rssi == 0xffff || pc->tpc_in_flight > 2.0f
++      || nr_limit_tpc(2, pc->avg_rssi, pc->rssi_threshold) != 2)
++    return 1;
++  pc->tpc_in_flight += 1.0f;
++  return 2;
++}
++
+ /**
+  * @brief Get a transmit power control (TPC) command for the given power
+  * control loop according to current and target SNR. This function can be
+diff --git a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_uci.c b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_uci.c
+index 70905f3a5f..16861d1ae8 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_uci.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_uci.c
+@@ -10,6 +10,7 @@
+  */
+ 
+ #include <softmodem-common.h>
++#include "common/utils/b210_data_window.h"
+ #include "nr_mac_gNB.h"
+ #include "mac_proto.h"
+ #include "common/ran_context.h"
+@@ -974,6 +975,15 @@ void handle_nr_uci_pucch_0_1(module_id_t mod_id, int cell_id, frame_t frame, slo
+       LOG_D(NR_MAC,"%4d.%2d bit %d pid %d ack/nack %d\n",frame, slot, harq_bit,pid,harq_value);
+       nr_mac_update_pdcch_closed_loop_adjust(sched_ctrl, harq_confidence != 0);
+       bool success = harq_value == 0 && harq_confidence == 0;
++      if (!is_ra && UE->b210_setup_state == B210_SETUP_IDLE && b210_data_option("OAI_B210_DATA_TRACE")) {
++        static _Thread_local unsigned counts[3];
++        unsigned n = ++counts[harq_confidence ? 2 : !success];
++        if (n <= 6 || n % 32 == 0)
++          LOG_I(NR_MAC, "B210_DATA_ACK rx=%d.%d rnti=%04x pid=%d round=%d bit=%d value=%u confidence=%u "
++                        "cqi=%u ack=%u nack=%u dtx=%u\n",
++                frame, slot, UE->rnti, pid, harq->round, harq_bit, harq_value, harq_confidence, uci_01->ul_cqi,
++                counts[0], counts[1], counts[2]);
++      }
+       if (!is_ra && UE->b210_setup_state != B210_SETUP_IDLE)
+         LOG_I(NR_MAC,"CONNECTED_HARQ rx=%d.%d rnti=%04x pid=%d round=%d value=%u confidence=%u cqi=%u\n",
+               frame,slot,UE->rnti,pid,harq->round,harq_value,harq_confidence,uci_01->ul_cqi);
+@@ -1003,7 +1013,17 @@ void handle_nr_uci_pucch_0_1(module_id_t mod_id, int cell_id, frame_t frame, slo
+       if (harq_confidence == 1) {
+         UE->mac_stats.pucch0_DTX++;
+         // DTX for each _bit_, but maybe once for PUCCH is enough? not sure
+-        nr_mac_signal_dtx(&sched_ctrl->pucch_pc);
++        nr_power_control_t *pc = &sched_ctrl->pucch_pc;
++        const bool guard = !is_ra && UE->b210_setup_state == B210_SETUP_IDLE &&
++                           b210_data_option("OAI_B210_DATA_K1") && UE->current_UL_BWP.BWPSize == 24;
++        if (!guard || harq_bit == 0) {
++          if (guard && pc->tpc_in_flight <= -5.0f && pc->avg_snr > pc->target_snrx10 * 0.1f + 5.0f) {
++            LOG_I(NR_MAC,"B210_STALE_PC rnti=%04x avg10=%d pending10=%d target10=%d\n",
++                  UE->rnti,(int)(10*pc->avg_snr),(int)(10*pc->tpc_in_flight),pc->target_snrx10);
++            nr_mac_pc_reset_snr(pc, pc->target_snrx10, (int)pc->avg_rssi);
++          }
++          nr_mac_signal_dtx(pc);
++        }
+       }
+     }
+ 
+@@ -1212,6 +1232,37 @@ bool check_bits_vs_coderate_limit(NR_PUCCH_Config_t *pucch_Config, int O_uci, in
+   AssertFatal(false, "No PUCCH resource found\n");
+ }
+ 
++/* The 35 single-UE profile does not multiplex HARQ-ACK on PUSCH.
++ * Avoid overlapping grants even when the two PRB allocations are disjoint.
++ * Check only the exact ring generation, never stale grants after a jump. */
++static bool b210_pusch_at(const nr_cell_sched_t *cell, rnti_t rnti, int frame, int slot)
++{
++  const int idx = ul_buffer_index(frame, slot, 20, cell->UL_tti_req_ahead_size);
++  const nfapi_nr_ul_tti_request_t *req = &cell->UL_tti_req_ahead[idx];
++  if (req->SFN != frame || req->Slot != slot)
++    return false;
++  for (int i = 0; i < req->n_pdus; ++i) {
++    const nfapi_nr_ul_tti_request_number_of_pdus_t *p = &req->pdus_list[i];
++    if (p->pdu_type == NFAPI_NR_UL_CONFIG_PUSCH_PDU_TYPE && p->pusch_pdu.rnti == rnti)
++      return true;
++  }
++  return false;
++}
++
++static bool b210_data_ack(NR_UE_info_t *ue)
++{
++  extern unsigned nr_b210_connected_rnti(void) __attribute__((weak));
++  if (!b210_data_option("OAI_B210_DATA_K1") || !nr_b210_connected_rnti || nr_b210_connected_rnti() != ue->rnti)
++    return false;
++  NR_UE_sched_ctrl_t *ctrl = &ue->UE_sched_ctrl;
++  for (int i = 0; i < seq_arr_size(&ctrl->lc_config); ++i) {
++    const nr_lc_config_t *lc = seq_arr_at(&ctrl->lc_config, i);
++    if (!lc->suspended && lc->lcid >= UL_SCH_LCID_DTCH && lc->lcid <= UL_SCH_LCID_DTCH + 28)
++      return true;
++  }
++  return false;
++}
++
+ // this function returns an index to NR_sched_pucch structure
+ // if the function returns -1 it was not possible to schedule acknack
+ int nr_acknack_scheduling(nr_cell_sched_t *cell,
+@@ -1241,7 +1292,14 @@ int nr_acknack_scheduling(nr_cell_sched_t *cell,
+    dci_format = UE->current_DL_BWP.dci_format;
+   uint8_t pdsch_to_harq_feedback[8];
+   int fb_size = get_pdsch_to_harq_feedback(pucch_Config, dci_format, pdsch_to_harq_feedback);
+-  for (int f = 0; f < fb_size; f++) {
++  extern int64_t nr_b210_connected_tx_lead_us(int, int) __attribute__((weak));
++  const bool prefer_full = !is_common && r_pucch < 0 && bwp_size == 24 && fs->frame_type == TDD
++                           && n_slots_frame == 20 && fs->numb_slots_period == 10 && UE->b210_setup_state == B210_SETUP_IDLE
++                           && nr_b210_connected_tx_lead_us && b210_data_ack(UE);
++  /* Preserve f, the actual DCI timing indicator. Only change visit order:
++   * complete USB slots first, then a capturable mixed slot as fallback. */
++  for (int choice = 0; choice < fb_size * (prefer_full ? 2 : 1); ++choice) {
++    const int f = choice < fb_size ? choice : choice - fb_size;
+     // can't schedule ACKNACK before minimum feedback time
+     if((pdsch_to_harq_feedback[f] + NTN_gNB_Koffset) < minfbtime)
+       continue;
+@@ -1255,9 +1313,31 @@ int nr_acknack_scheduling(nr_cell_sched_t *cell,
+       if (r_pucch >= 0 && is_mixed_slot(mod_slot, fs) && pc->tdd_slot_bitmap[mod_slot].num_ul_symbols < 2)
+         continue;
+     }
++    if (prefer_full) {
++      if ((frame_slot.s % 10 == 7) != (choice >= fb_size))
++        continue;
++      if (b210_pusch_at(cell, UE->rnti, frame_slot.f, frame_slot.s))
++        continue;
++      const int tail = sched_ctrl->feedback_dl_harq.tail;
++      if (tail >= 0) {
++        const NR_UE_harq_t *prev = &sched_ctrl->harq_processes[tail];
++        if (prev->is_waiting && !b210_k1_in_order(frame_slot.f, frame_slot.s, prev->feedback_frame, prev->feedback_slot))
++          continue;
++      }
++    }
+     // we store PUCCH resources according to slot, TDD configuration and size of the vector containing PUCCH structures
+     const int pucch_index = get_pucch_index(frame_slot.f, frame_slot.s, &cell->frame_structure, sched_ctrl->sched_pucch_size);
+     NR_sched_pucch_t *curr_pucch = &sched_ctrl->sched_pucch[pucch_index];
++    if (prefer_full) {
++      NR_sched_pucch_t trial = *curr_pucch;
++      if (!trial.active)
++        set_pucch_allocation(ul_bwp, r_pucch, bwp_size, &trial);
++      else if (trial.frame != frame_slot.f || trial.ul_slot != frame_slot.s)
++        continue;
++      const int64_t lead = nr_b210_connected_tx_lead_us(frame_slot.f, frame_slot.s);
++      if (!b210_k1_capture(frame_slot.s, trial.start_symb, trial.nr_of_symb, lead))
++        continue;
++    }
+     if (curr_pucch->active &&
+         curr_pucch->frame == frame_slot.f &&
+         curr_pucch->ul_slot == frame_slot.s) { // if there is already a PUCCH in given frame and slot
+diff --git a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_ulsch.c b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_ulsch.c
+index eb7475bba8..4995cb7647 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_ulsch.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_ulsch.c
+@@ -8,6 +8,7 @@
+ 
+ 
+ #include "common/utils/b210_ra_time.h"
++#include "common/utils/b210_data_window.h"
+ #include "LAYER2/NR_MAC_gNB/mac_proto.h"
+ #include "executables/softmodem-common.h"
+ #include "common/utils/nr/nr_common.h"
+@@ -698,38 +699,19 @@ static void abort_nr_ul_harq(NR_UE_info_t *UE, int8_t harq_pid)
+     sched_ctrl->sched_ul_bytes = 0;
+ }
+ 
+-static void handle_nr_ul_harq(nr_cell_sched_t *cell, NR_UE_info_t *UE, rnti_t rnti, int crc_harq_id, bool crc_status)
++static void complete_ul_harq(nr_cell_sched_t *cell, NR_UE_info_t *UE, int harq_pid, bool failed)
+ {
+-  if (cell->radio_config.disable_harq) {
+-    LOG_D(NR_MAC, "skipping UL feedback handling as HARQ is disabled\n");
+-    return;
+-  }
+-
+   NR_UE_sched_ctrl_t *sched_ctrl = &UE->UE_sched_ctrl;
+-  int8_t harq_pid = sched_ctrl->feedback_ul_harq.head;
+-  LOG_D(NR_MAC, "Comparing crc harq_id vs feedback harq_pid = %d %d\n", crc_harq_id, harq_pid);
+-  while (crc_harq_id != harq_pid || harq_pid < 0) {
+-    LOG_W(NR_MAC, "Unexpected ULSCH HARQ PID %d (have %d) for RNTI 0x%04x\n", crc_harq_id, harq_pid, rnti);
+-    if (harq_pid < 0)
+-      return;
+-
++  const rnti_t rnti = UE->rnti;
++  if (sched_ctrl->feedback_ul_harq.head == harq_pid)
+     remove_front_nr_list(&sched_ctrl->feedback_ul_harq);
+-    sched_ctrl->ul_harq_processes[harq_pid].is_waiting = false;
+-
+-    if(sched_ctrl->ul_harq_processes[harq_pid].round >= cell->ul_bler.harq_round_max - 1) {
+-      abort_nr_ul_harq(UE, harq_pid);
+-    } else {
+-      sched_ctrl->ul_harq_processes[harq_pid].round++;
+-      add_tail_nr_list(&sched_ctrl->retrans_ul_harq, harq_pid);
+-    }
+-    harq_pid = sched_ctrl->feedback_ul_harq.head;
+-  }
+-  remove_front_nr_list(&sched_ctrl->feedback_ul_harq);
++  else
++    remove_nr_list(&sched_ctrl->feedback_ul_harq, harq_pid);
+   NR_UE_ul_harq_t *harq = &sched_ctrl->ul_harq_processes[harq_pid];
+   DevAssert(harq->is_waiting);
+   harq->feedback_slot = -1;
+   harq->is_waiting = false;
+-  if (!crc_status) {
++  if (!failed) {
+     finish_nr_ul_harq(sched_ctrl, harq_pid);
+     LOG_D(NR_MAC,
+           "Ulharq id %d crc passed for RNTI %04x\n",
+@@ -751,6 +733,59 @@ static void handle_nr_ul_harq(nr_cell_sched_t *cell, NR_UE_info_t *UE, rnti_t rn
+   }
+ }
+ 
++// Called under sched_lock on a B210 slot jump. There is no CRC indication
++// when the RU lost the entire capture. Never consume the next grant's PID.
++void nr_expire_ul_feedback_before(nr_cell_sched_t *cell, frame_t frame, slot_t slot, NR_UE_info_t *ue)
++{
++  if (cell->radio_config.disable_harq)
++    return;
++  const int spf = cell->frame_structure.numb_slots_frame;
++  const int cycle = spf * 1024;
++  NR_UE_sched_ctrl_t *sc = &ue->UE_sched_ctrl;
++  for (int pid = 0; pid < NR_MAX_HARQ_PROCESSES; ++pid) {
++    NR_UE_ul_harq_t *h = &sc->ul_harq_processes[pid];
++    if (!h->is_waiting)
++      continue;
++    const int age = ((frame - (int)h->sched_pusch.frame) * spf + slot - (int)h->sched_pusch.slot + cycle) % cycle;
++    if (!age || age >= cycle / 2)
++      continue;
++    static unsigned reports;
++    if (reports++ < 32 || reports % 128 == 0)
++      LOG_W(NR_MAC, "B210_UL_EXPIRE rnti=%04x pid=%d rx=%d.%d round=%d cutoff=%d.%d\n",
++            ue->rnti, pid, h->sched_pusch.frame, h->sched_pusch.slot, h->round, frame, slot);
++    complete_ul_harq(cell, ue, pid, true);
++  }
++}
++
++static void handle_nr_ul_harq(nr_cell_sched_t *cell, NR_UE_info_t *UE, rnti_t rnti, int crc_harq_id, bool crc_status)
++{
++  if (cell->radio_config.disable_harq) {
++    LOG_D(NR_MAC, "skipping UL feedback handling as HARQ is disabled\n");
++    return;
++  }
++
++  NR_UE_sched_ctrl_t *sched_ctrl = &UE->UE_sched_ctrl;
++  int8_t harq_pid = sched_ctrl->feedback_ul_harq.head;
++  LOG_D(NR_MAC, "Comparing crc harq_id vs feedback harq_pid = %d %d\n", crc_harq_id, harq_pid);
++  while (crc_harq_id != harq_pid || harq_pid < 0) {
++    LOG_W(NR_MAC, "Unexpected ULSCH HARQ PID %d (have %d) for RNTI 0x%04x\n", crc_harq_id, harq_pid, rnti);
++    if (harq_pid < 0)
++      return;
++
++    remove_front_nr_list(&sched_ctrl->feedback_ul_harq);
++    sched_ctrl->ul_harq_processes[harq_pid].is_waiting = false;
++
++    if(sched_ctrl->ul_harq_processes[harq_pid].round >= cell->ul_bler.harq_round_max - 1) {
++      abort_nr_ul_harq(UE, harq_pid);
++    } else {
++      sched_ctrl->ul_harq_processes[harq_pid].round++;
++      add_tail_nr_list(&sched_ctrl->retrans_ul_harq, harq_pid);
++    }
++    harq_pid = sched_ctrl->feedback_ul_harq.head;
++  }
++  complete_ul_harq(cell, UE, harq_pid, crc_status);
++}
++
+ static void handle_msg3_failed_rx(gNB_MAC_INST *mac, NR_RA_t *ra, rnti_t rnti, int harq_round_max)
+ {
+   if (ra->b210_msg3_deadline_us && b210_ra_clock(CLOCK_MONOTONIC) > ra->b210_msg3_deadline_us) {
+@@ -1015,6 +1050,19 @@ static void _nr_rx_sdu(gNB_MAC_INST *gNB_mac,
+   NR_UE_info_t *UE = find_nr_UE(&gNB_mac->UE_info, current_rnti);
+   if (UE) {
+     NR_UE_sched_ctrl_t *UE_scheduling_control = &UE->UE_sched_ctrl;
++    extern unsigned nr_b210_connected_rnti(void) __attribute__((weak));
++    const bool windowed = nr_b210_connected_rnti && nr_b210_connected_rnti() == rntiP
++                          && !cell->radio_config.disable_harq;
++    if (windowed) {
++      if (harq_pid < 0 || harq_pid >= NR_MAX_HARQ_PROCESSES)
++        return;
++      const NR_UE_ul_harq_t *h = &UE_scheduling_control->ul_harq_processes[harq_pid];
++      // An expired indication can arrive after that PID has been reused.
++      if (!h->is_waiting || h->sched_pusch.frame != frameP || h->sched_pusch.slot != slotP) {
++        LOG_W(NR_MAC, "B210_UL_STALE rnti=%04x pid=%d rx=%d.%d\n", rntiP, harq_pid, frameP, slotP);
++        return;
++      }
++    }
+     if (sduP)
+       T(T_GNB_MAC_UL_PDU_WITH_DATA, T_INT(gNB_mac->Mod_id), T_INT( 0/*CC_idP*/),
+         T_INT(rntiP), T_INT(frameP), T_INT(slotP), T_INT(harq_pid),
+@@ -1099,7 +1147,10 @@ static void _nr_rx_sdu(gNB_MAC_INST *gNB_mac,
+         nr_mac_trigger_ul_failure(&UE->UE_sched_ctrl, UE->current_UL_BWP.scs);
+       }
+     }
+-    handle_nr_ul_harq(cell, UE, current_rnti, harq_pid, sduP == NULL);
++    if (windowed)
++      complete_ul_harq(cell, UE, harq_pid, sduP == NULL);
++    else
++      handle_nr_ul_harq(cell, UE, current_rnti, harq_pid, sduP == NULL);
+   } else {
+     nr_rx_ra_sdu(gNB_mac, cell, frameP, slotP, current_rnti, sduP, sdu_lenP, harq_pid, timing_advance, ul_cqi, rssi);
+   }
+@@ -2883,6 +2934,19 @@ static int collect_ul_candidates(gNB_MAC_INST *mac,
+   return numUE;
+ }
+ 
++/* A DL grant may precede a later UL grant for the same occasion.
++ * Keep its ACK on the dedicated PUCCH that was signalled in DCI. */
++static bool b210_ack_reserved(const NR_UE_sched_ctrl_t *ctrl, int frame, int slot)
++{
++  const NR_list_t *list = &ctrl->feedback_dl_harq;
++  for (int id = list->head; id >= 0; id = list->next[id]) {
++    const NR_UE_harq_t *h = &ctrl->harq_processes[id];
++    if (h->is_waiting && h->feedback_frame == frame && h->feedback_slot == slot)
++      return true;
++  }
++  return false;
++}
++
+ void nr_ulsch_preprocessor(gNB_MAC_INST *nr_mac, nr_cell_sched_t *cell, post_process_pusch_t *pp_pusch)
+ {
+   int frame = pp_pusch->frame;
+@@ -2919,11 +2983,14 @@ void nr_ulsch_preprocessor(gNB_MAC_INST *nr_mac, nr_cell_sched_t *cell, post_pro
+   const bool prefer_full = single && !nr_mac->UE_info.connected_ue_list[1] &&
+                            fs->numb_slots_frame == 20 && fs->numb_slots_period == 10 &&
+                            is_ul_slot(8, fs) && is_ul_slot(9, fs) && b210_data_lcid(single);
++  const bool reserve_ack = prefer_full && single->current_UL_BWP.BWPSize == 24
++                           && single->b210_setup_state == B210_SETUP_IDLE && b210_data_option("OAI_B210_DATA_K1");
+   fsn_t *next = &cell->ul_next;
+   while (max_dci > 0) {
+     /* go to the next UL slot, skipping DL if necessary */
+     *next = fsn_get_max(*next, min_next);
+-    while (!is_ul_slot(next->s, fs) || (prefer_full && next->s % 10 == 7 && single->UE_sched_ctrl.retrans_ul_harq.head < 0))
++    while (!is_ul_slot(next->s, fs) || (prefer_full && next->s % 10 == 7 && single->UE_sched_ctrl.retrans_ul_harq.head < 0)
++           || (reserve_ack && b210_ack_reserved(&single->UE_sched_ctrl, next->f, next->s)))
+       *next = fsn_add_delta(*next, 1);
+     if (!is_dl_slot(current.s, fs)) // if current slot is not DL, nothing to do
+       break;
+diff --git a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_ulsch_default_policies.c b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_ulsch_default_policies.c
+index eef08af84d..5d7ab5bef3 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_ulsch_default_policies.c
++++ b/openair2/LAYER2/NR_MAC_gNB/gNB_scheduler_ulsch_default_policies.c
+@@ -14,6 +14,8 @@
+ #include "LAYER2/NR_MAC_gNB/mac_proto.h"
+ #include "executables/softmodem-common.h"
+ #include "common/utils/nr/nr_common.h"
++#include "common/utils/b210_data_window.h"
++#include "b210_burst.h"
+ #include "utils.h"
+ #include <openair2/UTIL/OPT/opt.h>
+ #include "LAYER2/nr_rlc/nr_rlc_oai_api.h"
+@@ -168,8 +170,35 @@ static void size_initial_setup_ul(const nr_ul_candidate_t *cand, int available,
+   *mcs = max(*mcs, min(cand->max_mcs, 3));
+ }
+ 
++static bool b210_queued_ul(const nr_ul_candidate_t *c)
++{
++  if (c->is_retx || c->pending_bytes <= NR_UL_SMALL_BSR_BYTES || !b210_burst_enabled(c->bwp_size)
++      || c->UE->b210_setup_state != B210_SETUP_IDLE)
++    return false;
++  NR_UE_sched_ctrl_t *ctrl = &c->UE->UE_sched_ctrl;
++  for (int j = 0; j < seq_arr_size(&ctrl->lc_config); ++j) {
++    const nr_lc_config_t *lc = seq_arr_at(&ctrl->lc_config, j);
++    if (!lc->suspended && lc->lcid >= UL_SCH_LCID_DTCH && lc->lcid <= UL_SCH_LCID_DTCH + 28)
++      return true;
++  }
++  return false;
++}
++
++static bool b210_bulk_ul(const nr_ul_candidate_t *c)
++{
++  const NR_UE_sched_ctrl_t *sc = &c->UE->UE_sched_ctrl;
++  return b210_data_option("OAI_B210_UL_BULK") && c->sched_pusch.nrOfLayers == 1
++         && c->UE->current_UL_BWP.mcs_table == 0
++         && b210_ul_bulk(c->pending_bytes, c->snrx10, c->bler, sc->b210_queued_success, sc->b210_ul_recovery);
++}
++
+ static bool needs_default_grant(const nr_ul_candidate_t *c)
+ {
++  /* The gap between hardware windows can exceed the inactivity timer even
++   * with a positive BSR. Use the normal data allocator, including its PHR
++   * and PRB limits, instead of another small poll in that case. */
++  if (c->sched_long_inactivity && b210_queued_ul(c))
++    return false;
+   return c->sched_long_inactivity || (c->pending_bytes <= NR_UL_SMALL_BSR_BYTES && c->sr_cnt > 0);
+ }
+ 
+@@ -286,6 +315,18 @@ void nr_ul_mcs_select_default(const nr_cell_sched_t *cell, nr_ul_candidate_t *ca
+     cand->sched_pusch.mcs = mcs;
+     if (!cand->is_retx)
+       cand->UE->UE_sched_ctrl.ul_bler_stats.mcs = mcs;
++    if (!cand->is_retx && cand->bwp_size == 24 && cand->UE->b210_setup_state == B210_SETUP_IDLE
++        && b210_data_option("OAI_B210_UL_GUARD") && cand->UE->UE_sched_ctrl.b210_ul_recovery) {
++      cand->sched_pusch.mcs = min(mcs, 3);
++    } else if (b210_queued_ul(cand) && cand->snrx10 >= 90) {
++      const int cap = min(cand->max_mcs, cand->snrx10 >= 120 ? 8 : 6);
++      cand->sched_pusch.mcs = b210_burst_mcs(mcs, cap, cand->bler, cand->UE->mac_stats.ul.rounds[0]);
++    }
++    if (b210_queued_ul(cand) && b210_data_option("OAI_B210_UL_PACE")) {
++      const NR_UE_sched_ctrl_t *sc = &cand->UE->UE_sched_ctrl;
++      const int cap = b210_bulk_ul(cand) ? 8 : b210_ul_mcs_cap(sc->b210_queued_success, sc->b210_ul_recovery);
++      cand->sched_pusch.mcs = min(cand->sched_pusch.mcs, cap);
++    }
+   }
+ }
+ 
+@@ -422,15 +463,37 @@ int nr_ul_proportional_fair(const nr_ul_sched_params_t *params, nr_ul_candidate_
+     update_ul_ue_R_Qm(cand->sched_pusch.mcs, current_BWP->mcs_table, current_BWP->pusch_Config, &Rt, &Qt);
+     uint32_t tb_size;
+     uint16_t *want = &rbs_ue[ue_it - order];
++    int upper_rb = params->cell->ul_grant_max_prb ? min(max_rbSize, params->cell->ul_grant_max_prb) : max_rbSize;
++    // 13 PRBs at MCS 3 carry 111 B on this cell. Keep already-issued
++    // retransmissions unchanged so their soft buffers stay compatible.
++    if (!cand->is_retx && cand->bwp_size == 24 && cand->UE->b210_setup_state == B210_SETUP_IDLE
++        && b210_data_option("OAI_B210_UL_GUARD") && cand->UE->UE_sched_ctrl.b210_ul_recovery)
++      upper_rb = min(upper_rb, max(min_rb, 13));
++    const bool queued = b210_queued_ul(cand);
++    if (queued && b210_data_option("OAI_B210_UL_PACE")) {
++      const int normal = b210_ul_prb_cap(upper_rb, min_rb, cand->UE->UE_sched_ctrl.b210_ul_recovery);
++      if (Qt == 2 && b210_bulk_ul(cand) && min_rb <= 16) {
++        // Avoid the 480 B LDPC cliff on B2 even if DMRS or TDA changes.
++        // Keep transform-precoded allocations at a valid DFT size.
++        const bool dft = current_BWP->transform_precoding == NR_PUSCH_Config__transformPrecoder_enabled;
++        upper_rb = min(upper_rb, dft ? 20 : 22);
++        while (upper_rb > normal
++               && nr_compute_tbs(Qt, Rt, upper_rb, cand->sched_pusch.tda_info.nrOfSymbols,
++                                 dmrs_info.N_PRB_DMRS * dmrs_info.num_dmrs_symb, 0, 0, 1) > 453 * 8)
++          upper_rb = dft ? normal : upper_rb - 1;
++      } else {
++        upper_rb = normal;
++      }
++    }
+     nr_find_nb_rb(Qt,
+                   Rt,
+                   current_BWP->transform_precoding,
+                   cand->sched_pusch.nrOfLayers,
+                   cand->sched_pusch.tda_info.nrOfSymbols,
+                   dmrs_info.N_PRB_DMRS * dmrs_info.num_dmrs_symb,
+-                  cand->pending_bytes,
++                  cand->pending_bytes + (queued ? 8 : 0), // room for MAC headers and BSR
+                   min_rb,
+-                  params->cell->ul_grant_max_prb ? min(max_rbSize, params->cell->ul_grant_max_prb) : max_rbSize,
++                  upper_rb,
+                   &tb_size,
+                   want);
+     if (n < n_remain_ue) {
+diff --git a/openair2/LAYER2/NR_MAC_gNB/mac_proto.h b/openair2/LAYER2/NR_MAC_gNB/mac_proto.h
+index 8742d2af87..ba1608c8cf 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/mac_proto.h
++++ b/openair2/LAYER2/NR_MAC_gNB/mac_proto.h
+@@ -183,6 +183,7 @@ nfapi_nr_dl_dci_pdu_t *prepare_dci_pdu(nfapi_nr_dl_tti_pdcch_pdu_rel15_t *pdcch_
+                                        int beam_index,
+                                        int rnti);
+ 
++void nr_expire_ul_feedback_before(nr_cell_sched_t *cell, frame_t frame, slot_t slot, NR_UE_info_t *ue);
+ void nr_expire_dl_feedback_before(frame_t frame, slot_t slot, NR_UE_info_t *UE, int harq_round_max);
+ void nr_schedule_pucch(gNB_MAC_INST *mac, nr_cell_sched_t *cell, frame_t frameP, slot_t slotP);
+ 
+@@ -201,6 +202,7 @@ void nr_csi_meas_reporting(gNB_MAC_INST *mac, nr_cell_sched_t *cell, frame_t fra
+ void nr_measgap_scheduling(gNB_MAC_INST *nr_mac, const nr_cell_sched_t *cell, frame_t frame, sub_frame_t slot);
+ 
+ int nr_short_msg4_feedback_floor(int configured);
++bool nr_b210_data_ack(NR_UE_info_t *ue);
+ int nr_acknack_scheduling(nr_cell_sched_t *cell,
+                           NR_UE_info_t *UE,
+                           frame_t frameP,
+@@ -591,6 +593,7 @@ void nr_mac_set_target_snrx10(nr_power_control_t *pc, int target_snrx10);
+ void nr_mac_set_rssi_threshold(nr_power_control_t *pc, int rssi_threshold);
+ void nr_mac_signal_dtx(nr_power_control_t *pc);
+ int nr_mac_get_tpc(nr_power_control_t *pc);
++int nr_b210_probe_tpc(nr_power_control_t *pc);
+ 
+ /* UL scheduler helpers (shared between default policies and custom plugins) */
+ float ul_pf_weight(int mcs, int mcs_table, int nrOfLayers, float avg_throughput);
+diff --git a/openair2/LAYER2/NR_MAC_gNB/nr_mac_gNB.h b/openair2/LAYER2/NR_MAC_gNB/nr_mac_gNB.h
+index 70d0fa073e..4b35c6e2a4 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/nr_mac_gNB.h
++++ b/openair2/LAYER2/NR_MAC_gNB/nr_mac_gNB.h
+@@ -559,6 +559,7 @@ typedef struct NR_UE_harq {
+   byte_array_t transportBlock;
+   uint32_t tb_size;  // size of currently stored TB
+   bool start_tci_timer;
++  bool b210_pure_drb;
+   /// sched_pdsch keeps information on MCS etc used for the initial transmission
+   NR_sched_pdsch_t sched_pdsch;
+ } NR_UE_harq_t;
+@@ -622,6 +623,7 @@ typedef enum {
+ 
+ typedef struct NR_UE_ul_harq {
+   bool is_waiting;
++  bool b210_first_missing; // RV0 was DTX, per current TB and HARQ PID
+   uint8_t ndi;
+   uint8_t round;
+   uint16_t feedback_slot;
+@@ -724,6 +726,16 @@ typedef struct {
+   int16_t ta_update;
+   bool ta_apply;
+   int pusch_consecutive_dtx_cnt;
++  int64_t b210_ccch_probe_us; // monotonic, overridden by a real setup ACK
++  uint16_t b210_drb_nacks; // last 16 reliable first-transmission results
++  uint8_t b210_drb_samples;
++  uint8_t b210_f0_misses;
++  bool b210_f0_probe;
++  bool b210_f0_seen;  // reliable measurement on dedicated F0
++  bool b210_f0_fresh; // consume at most once per measurement
++  uint8_t b210_feedback_loss; // One observation per actual PUCCH, independent of DAI
++  uint8_t b210_queued_success; // saturating ramp for consecutive queued TBs
++  uint8_t b210_ul_recovery; // remaining successful DRB grants before normal batching
+   int pucch_consecutive_dtx_cnt;
+   bool ul_failure;
+   int ul_failure_timer;
+diff --git a/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c b/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c
+index 8de0a433a3..14821d53ba 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c
++++ b/openair2/LAYER2/NR_MAC_gNB/nr_radio_config.c
+@@ -3,6 +3,7 @@
+  */
+ 
+ #include "nr_radio_config.h"
++#include "common/utils/b210_data_window.h"
+ 
+ #include <endian.h>
+ #include <stdio.h>
+@@ -1285,8 +1286,13 @@ static void config_pucch_resset0(const NR_ServingCellConfigCommon_t *scc,
+   pucchres0->format.present = NR_PUCCH_Resource__format_PR_format0;
+   pucchres0->format.choice.format0 = calloc(1,sizeof(*pucchres0->format.choice.format0));
+   pucchres0->format.choice.format0->initialCyclicShift = 0;
+-  pucchres0->format.choice.format0->nrofSymbols = 1;
+-  pucchres0->format.choice.format0->startingSymbolIndex = 13;
++  // Both symbols fit the last four UL symbols of the B2 special slot.
++  // Signal this in the UE resource itself so the FFT and UCI decoder agree.
++  const bool pair = curr_bwp == 24 && scc->tdd_UL_DL_ConfigurationCommon
++                    && scc->tdd_UL_DL_ConfigurationCommon->pattern1.nrofUplinkSymbols >= 2
++                    && b210_data_option("OAI_B210_F0_PAIR");
++  pucchres0->format.choice.format0->nrofSymbols = pair ? 2 : 1;
++  pucchres0->format.choice.format0->startingSymbolIndex = pair ? 12 : 13;
+   asn1cSeqAdd(&pucch_Config->resourceToAddModList->list,pucchres0);
+ 
+   asn1cSeqAdd(&pucch_Config->resourceSetToAddModList->list,pucchresset);
+diff --git a/openair2/LAYER2/NR_MAC_gNB/tests/CMakeLists.txt b/openair2/LAYER2/NR_MAC_gNB/tests/CMakeLists.txt
+index 29d4688134..311ff07977 100644
+--- a/openair2/LAYER2/NR_MAC_gNB/tests/CMakeLists.txt
++++ b/openair2/LAYER2/NR_MAC_gNB/tests/CMakeLists.txt
+@@ -11,3 +11,7 @@ add_dependencies(tests test_nr_mac_gnb)
+ include(GoogleTest)
+ # one process per test, see test_nr_mac_gnb.cpp
+ gtest_discover_tests(test_nr_mac_gnb)
++
++add_executable(test_b210_guard test_b210_guard.c)
++add_dependencies(tests test_b210_guard)
++add_test(NAME test_b210_guard COMMAND test_b210_guard)
+diff --git a/openair2/LAYER2/NR_MAC_gNB/tests/test_b210_guard.c b/openair2/LAYER2/NR_MAC_gNB/tests/test_b210_guard.c
+new file mode 100644
+index 0000000000..ae012d3dfa
+--- /dev/null
++++ b/openair2/LAYER2/NR_MAC_gNB/tests/test_b210_guard.c
+@@ -0,0 +1,120 @@
++/* SPDX-License-Identifier: LicenseRef-CSSL-1.0 */
++
++#ifdef NDEBUG
++#undef NDEBUG
++#endif
++#include <assert.h>
++#include "common/utils/b210_data_window.h"
++
++int main(void)
++{
++  // No guard on other deployments, even if the option was left in the shell.
++  unsetenv("OAI_B210_DATA_WINDOWS");
++  unsetenv("OAI_B210_SINGLE_UE");
++  setenv("OAI_B210_UL_GUARD", "1", 1);
++  assert(!b210_data_option("OAI_B210_UL_GUARD"));
++  setenv("OAI_B210_DATA_WINDOWS", "1", 1);
++  assert(!b210_data_option("OAI_B210_UL_GUARD"));
++  setenv("OAI_B210_SINGLE_UE", "1", 1);
++  assert(b210_data_option("OAI_B210_UL_GUARD"));
++  setenv("OAI_B210_UL_GUARD", "0", 1);
++  assert(!b210_data_option("OAI_B210_UL_GUARD"));
++
++  assert(!b210_ul_busy(-1, -1, 0));
++  assert(!b210_ul_busy(2, 2, 0));
++  assert(b210_ul_busy(2, 3, 0));
++  uint8_t remaining = 0;
++  for (int i = 0; i < 43; ++i) {
++    remaining = b210_ul_guard_next(remaining, false);
++    assert(remaining == 6 && b210_ul_busy(3, 3, remaining));
++    assert(!b210_ul_busy(-1, -1, remaining));
++  }
++  for (int i = 5; i >= 0; --i) {
++    remaining = b210_ul_guard_next(remaining, true);
++    assert(remaining == i && b210_ul_busy(3, 3, remaining) == (i > 0));
++  }
++  assert(b210_ul_guard_next(remaining, true) == 0);
++
++  assert(b210_ul_budget(8, 24, 26) == 3);
++  assert(b210_ul_budget(2, 24, 48) == 2);
++  assert(b210_ul_budget(8, 11, 50) == 8);
++  assert(b210_ul_budget(8, 24, 60) == 8);
++  assert(b210_k1_capture(7, 12, 2, 5000));
++  assert(!b210_k1_capture(7, 13, 2, 5000));
++  assert(b210_k1_capture(8, 12, 2, 5000));
++  assert(!b210_k1_capture(8, 12, 2, 1000));
++  assert(b210_k1_in_order(0, 8, 1023, 18));
++  assert(!b210_k1_in_order(1023, 18, 0, 8));
++  uint8_t loss = b210_feedback_next(0, true);
++  assert(!b210_separate_feedback(loss, 1));
++  assert(b210_feedback_next(loss, false) == 0);
++  for (int i = 0; i < 320; ++i) {
++    loss = b210_feedback_next(loss, true);
++    assert(b210_separate_feedback(loss, 1) && !b210_separate_feedback(loss, 0));
++  }
++  for (int i = 0; i < 3; ++i)
++    loss = b210_feedback_next(loss, false);
++  assert(!b210_separate_feedback(loss, 1));
++  assert(b210_feedback_next(0, false) == 0);
++  // A sparse poll never warms up the burst path. Only successful
++  // transmissions with new BSR demand can enable the larger grant.
++  uint8_t warm = 0;
++  for (int i = 0; i < 512; ++i)
++    warm = b210_ul_progress(warm, false, true);
++  assert(warm == 0 && b210_ul_mcs_cap(warm, 0) == 4);
++  for (int i = 0; i < 512; ++i)
++    warm = b210_ul_progress(warm, true, true);
++  assert(warm == 3 && b210_ul_mcs_cap(warm, 0) == 6);
++  assert(b210_ul_progress(warm, true, false) == 0);
++  assert(b210_ul_mcs_cap(warm, 5) == 3);
++  assert(b210_ul_prb_cap(24, 3, 0) == 16);
++  assert(b210_ul_prb_cap(24, 3, 5) == 13);
++  assert(b210_ul_prb_cap(12, 3, 5) == 12);
++  assert(b210_ul_prb_cap(20, 18, 0) == 18);
++  assert(b210_ul_bulk(512, 130, .05f, 3, 0));
++  assert(!b210_ul_bulk(511, 130, .05f, 3, 0));
++  assert(!b210_ul_bulk(512, 129, .05f, 3, 0));
++  assert(!b210_ul_bulk(512, 130, .06f, 3, 0));
++  assert(!b210_ul_bulk(512, 130, -.1f, 3, 0));
++  assert(!b210_ul_bulk(512, 130, .05f, 2, 0));
++  assert(!b210_ul_bulk(512, 130, .05f, 3, 1));
++  assert(b210_ul_guard_after_rx(0, false, 3, false) == 6);
++  assert(b210_ul_guard_after_rx(0, false, 3, true) == 2);
++  assert(b210_ul_guard_after_rx(2, true, 0, true) == 1);
++  assert(b210_ul_guard_after_rx(1, false, 1, true) == 6);
++  assert(b210_ul_guard_after_rx(0, false, 2, true) == 6);
++  assert(b210_no_first_rx(true, 0, 128));
++  assert(!b210_no_first_rx(false, 0, 128));
++  assert(!b210_no_first_rx(true, 350, 128));
++  assert(!b210_no_first_rx(true, 0, 175));
++  const int rv[] = {0, 2, 3, 1};
++  const int expected[] = {0, 0, 2, 3};
++  for (unsigned i = 0; i < 4; i++) {
++    assert(rv[b210_rv_round(i, true)] == expected[i]);
++    assert(rv[b210_rv_round(i, false)] == rv[i]);
++  }
++  assert(!b210_yield_dl(96, 1, 562, 9));
++  assert(b210_yield_dl(663, 17, 562, 9));
++  assert(b210_yield_dl(663, 16, 562, 9));
++  assert(!b210_yield_dl(563, 16, 562, 9));
++  assert(!b210_yield_dl(1023, 16, 0, 8));
++  assert(b210_yield_dl(40, 6, 1023, 9));
++  assert(b210_dl_round_limit(4, true, true, 4) == 2);
++  assert(b210_dl_round_limit(4, true, true, 1) == 4);
++  assert(b210_dl_round_limit(4, false, true, 4) == 4);
++  assert(b210_dl_round_limit(4, true, false, 4) == 4);
++  assert(b210_dl_round_limit(1, true, true, 4) == 1);
++  assert(b210_dl_web_mcs(3, 9, 0, 5, 0) == 3);
++  assert(b210_dl_web_mcs(3, 9, 0, 6, 0) == 7);
++  assert(b210_dl_web_mcs(3, 9, 0, 16, 0) == 8);
++  assert(b210_dl_web_mcs(3, 5, 0, 16, 0) == 5);
++  assert(b210_dl_web_mcs(3, 9, 1, 16, 0) == 6);
++  assert(b210_dl_web_mcs(7, 9, 3, 16, 0) == 4);
++  assert(b210_dl_web_mcs(7, 9, 0, 16, 2) == 4);
++  assert(b210_dl_web_mcs(3, 9, 0, 16, 5) == 3);
++  int probes = 0;
++  for (int miss = 0; miss <= 250; miss++)
++    probes += b210_f0_probe_at(miss);
++  assert(probes == 3);
++  return 0;
++}
+diff --git a/openair2/RRC/NR/nr_rrc_defs.h b/openair2/RRC/NR/nr_rrc_defs.h
+index e29627b134..b7079c17bf 100644
+--- a/openair2/RRC/NR/nr_rrc_defs.h
++++ b/openair2/RRC/NR/nr_rrc_defs.h
+@@ -188,6 +188,7 @@ typedef struct gNB_RRC_UE_s {
+ 
+   bool as_security_active;
+   bool f1_ue_context_active;
++  int64_t b210_setup_deadline_us; // 0 inactive, -1 awaiting local DU release
+   uint8_t deferred_cap_ticks; // remaining seconds on the RRC task
+   bool deferred_cap_inflight; // this enquiry has no pending initial context
+ 
+diff --git a/openair2/RRC/NR/rrc_gNB.c b/openair2/RRC/NR/rrc_gNB.c
+index 1feea66465..727ffa379e 100644
+--- a/openair2/RRC/NR/rrc_gNB.c
++++ b/openair2/RRC/NR/rrc_gNB.c
+@@ -660,6 +660,8 @@ static void rrc_gNB_generate_RRCSetup(instance_t instance,
+   gNB_RRC_INST *rrc = RC.nrrrc[instance];
+   unsigned char buf[1024];
+   uint8_t xid = rrc_gNB_get_next_transaction_identifier(instance);
++  if (getenv("OAI_B210_SINGLE_UE") && getenv("OAI_B210_CONNECTED_WINDOWS"))
++    ue_p->b210_setup_deadline_us = b210_ra_clock(CLOCK_MONOTONIC) + 12000000;
+   ue_p->xids[xid] = RRC_SETUP;
+   NR_SRB_ToAddModList_t *SRBs = createSRBlist(ue_p, false);
+ 
+@@ -727,6 +729,9 @@ static void rrc_gNB_generate_RRCReject(gNB_RRC_INST *rrc, rrc_gNB_ue_context_t *
+ static void rrc_gNB_process_RRCSetupComplete(gNB_RRC_INST *rrc, gNB_RRC_UE_t *UE, NR_RRCSetupComplete_IEs_t *rrcSetupComplete)
+ //-----------------------------------------------------------------------------
+ {
++  if (UE->b210_setup_deadline_us < 0)
++    return;
++  UE->b210_setup_deadline_us = 0;
+   UE->Srb[1].Active = 1;
+   UE->Srb[2].Active = 0;
+ 
+@@ -2362,6 +2367,28 @@ static void deferred_cap_tick(gNB_RRC_INST *rrc)
+   rrc_gNB_ue_context_t *ctx = NULL;
+   RB_FOREACH(ctx, rrc_nr_ue_tree_s, &rrc->rrc_ue_head) {
+     gNB_RRC_UE_t *ue = &ctx->ue_context;
++    // The short contention identity ACK is not RRCSetupComplete. If the
++    // initial UL never arrives, release the local DU context and reopen PRACH.
++    // No InitialUEMessage has been sent for this attempt.
++    if (ue->b210_setup_deadline_us > 0 && b210_ra_clock(CLOCK_MONOTONIC) >= ue->b210_setup_deadline_us) {
++      ue->b210_setup_deadline_us = 0;
++      if (ue->as_security_active || ue->an_release || ue->ho_context || ue->nrdc ||
++          seq_arr_size(&ue->pduSessions) || !cu_exists_f1_ue_data(ue->rrc_ue_id))
++        continue;
++      const f1_ue_data_t du = cu_get_f1_ue_data(ue->rrc_ue_id);
++      if (!du.du_assoc_id || du.secondary_ue != ue->rnti)
++        continue;
++      f1ap_ue_context_rel_cmd_t cmd = {
++        .gNB_CU_ue_id = ue->rrc_ue_id,
++        .gNB_DU_ue_id = du.secondary_ue,
++        .cause = F1AP_CAUSE_RADIO_NETWORK,
++        .cause_value = F1AP_CauseRadioNetwork_procedure_cancelled,
++      };
++      LOG_W(NR_RRC, "B210_SETUP_TIMEOUT rnti=%04x waiting for RRCSetupComplete, releasing DU\n", ue->rnti);
++      ue->b210_setup_deadline_us = -1;
++      rrc->mac_rrc.ue_context_release_command(du.du_assoc_id, &cmd);
++      continue;
++    }
+     if (!ue->deferred_cap_ticks)
+       continue;
+     if (!ue->as_security_active || ue->an_release || ue->ue_cap_buffer.len) {
+@@ -3002,6 +3029,11 @@ static void rrc_CU_process_ue_context_release_complete(MessageDef *msg_p)
+ 
+   gNB_RRC_UE_t *UE = &ue_context_p->ue_context;
+ 
++  if (UE->b210_setup_deadline_us < 0 && UE->rnti == complete->gNB_DU_ue_id) {
++    rrc_remove_ue(rrc, ue_context_p);
++    return;
++  }
++
+   /* check if this message is for NR-DC */
+   if (UE->nrdc) {
+     /* if the message is handled by the NR-DC module, do nothing more */
+@@ -3908,7 +3940,7 @@ void *rrc_gnb_task(void *args_p)
+   int result;
+ 
+   long cap_timer_id = -1;
+-  if (defer_cap_enabled())
++  if (defer_cap_enabled() || (getenv("OAI_B210_SINGLE_UE") && getenv("OAI_B210_CONNECTED_WINDOWS")))
+     timer_setup(1, 0, TASK_RRC_GNB, 0, TIMER_PERIODIC, NULL, &cap_timer_id);
+ 
+   long stats_timer_id = 1;
+diff --git a/radio/USRP/b210_broadcast.hpp b/radio/USRP/b210_broadcast.hpp
+index 4210644c62..a7aa3021fe 100644
+--- a/radio/USRP/b210_broadcast.hpp
++++ b/radio/USRP/b210_broadcast.hpp
+@@ -83,6 +83,9 @@ class B210Broadcast {
+       return target > 0 && now >= target - rate / 100 && now < target + rate / 4000;
+     }
+     void transmit(int64_t first, int64_t shift) {
++    int64_t prev_bcch = -1;
++    unsigned run_bcch = 0;
++    bool ready_reported = false;
+     uint64_t sent=0, ack=0, late=0, under=0, short_tx=0, skipped=0;
+     try {
+       pthread_setname_np(pthread_self(), "b210-bcch");
+@@ -151,6 +154,11 @@ class B210Broadcast {
+         }
+         std::unique_lock<TimedTxMutex> sending(send_mx);
+       now = clock_tick();
++        if (stopping.load()) break;
++        if (!dynamic) {
++          std::lock_guard<std::mutex> q(mx);
++          if (!pending.empty() && pending.begin()->first<=target) continue;
++        }
+         if (!connected && !dynamic && (near_prepared_rar(now) || (rate==15360000 && nr_b210_reserve_msg4_tx && nr_b210_reserve_msg4_tx(target,now)))) {
+           sending.unlock();
+           std::this_thread::sleep_for(std::chrono::microseconds(200));
+@@ -161,7 +169,7 @@ class B210Broadcast {
+         if (anchor >= 0 && target >= anchor) {
+           const int64_t gap = (target - anchor) % (rate / 50); // PRACH opportunity every 20 ms
+           const int64_t occasion = target - gap;
+-          if (gap >= rate / 1000 && gap <= lead && now < occasion + rate / 10000) {
++          if ((occasion == anchor || gap >= rate / 1000) && gap <= lead && now < occasion + rate / 2000) {
+             sending.unlock();
+             std::this_thread::sleep_for(std::chrono::microseconds(200));
+             continue;
+@@ -219,6 +227,17 @@ class B210Broadcast {
+           }
+                 sending.unlock();
+                 if (n == b.iq.size()) ++sent; else ++short_tx;
++                // A populated calendar alone says nothing about actual UHD
++                // submissions. Count full, consecutive SSB + SIB1 bursts.
++                if (!dynamic && (b.tag & 3) == 3 && n == b.iq.size() && n && !ready_reported) {
++                  run_bcch = target - prev_bcch == rate / 50 ? run_bcch + 1 : 1;
++                  prev_bcch = target;
++                  if (run_bcch >= 8 && ack >= 6) {
++                    fprintf(stderr, "B210 BCCH READY consecutive=%u ack=%llu late=%llu underflow=%llu\n",
++                            run_bcch,(unsigned long long)ack,(unsigned long long)late,(unsigned long long)under);
++                    ready_reported = true;
++                  }
++                }
+                 if (sent <= 8 || sent % 128 == 0) {
+                   auto us = std::chrono::duration_cast<std::chrono::microseconds>(done - submit).count();
+                   fprintf(stderr, "BCCH_TIME tag=%d n=%zu fragments=%zu send_us=%lld remain_us=%lld\n", b.tag, n,
+diff --git a/radio/USRP/b210_rx_windows.hpp b/radio/USRP/b210_rx_windows.hpp
+index cd33f89a12..4130e238ad 100644
+--- a/radio/USRP/b210_rx_windows.hpp
++++ b/radio/USRP/b210_rx_windows.hpp
+@@ -173,7 +173,7 @@ class B210RxWindows {
+       return start == target || (t / period) % stride == stride - 1;
+     return stride == 1 || !nr_b210_prach_only || !nr_b210_prach_only() || (t / period) % stride == stride - 1;
+   }
+-  struct RxCommand { int64_t start; int skip, end; int64_t packet_due_us, issued_us, clock_rtt_us; };
++  struct RxCommand { int64_t start; int skip, end; int64_t packet_due_us, issued_us, clock_rtt_us; bool feedback; };
+   std::mutex command_mutex;
+   std::condition_variable command_changed;
+   std::deque<RxCommand> commands;
+@@ -191,6 +191,10 @@ class B210RxWindows {
+   std::atomic<int64_t> focus_start{0};
+   std::mutex issue_mutex;
+   std::atomic<int64_t> newest_issued{-1};
++  // Only the sparse single-UE profile has a fixed feedback occasion and
++  // over 65 ms between the predicted grant and the next acquisition.
++  const bool early_k1 = std::getenv("OAI_B210_PREARM_K1") && std::getenv("OAI_B210_MSG4_K1_4")
++                        && std::getenv("OAI_B210_SINGLE_UE") && std::getenv("OAI_B210_PLAN_RAR");
+   void enqueue(int64_t sync_us, int64_t sync_tick, int64_t sync_rtt, int64_t priority) {
+     if (!priority) while (!enabled(next_period)) next_period += period;
+     const int64_t t = priority ? priority : next_period + offset;
+@@ -201,8 +205,16 @@ class B210RxWindows {
+       // UHD requires monotonic timed commands. Queue the learned Msg3 slot
+       // before the next PRACH command can pass it. Only capture RX samples.
+       const int periods = nr_b210_grant_periods();
+-      if (periods > 0 && periods < stride)
+-        dispatch(t + periods * period, true, sync_us, sync_tick, sync_rtt);
++      if (periods > 0 && periods < stride) {
++        const int64_t grant_tick = t + periods * period;
++        if (dispatch(grant_tick, true, sync_us, sync_tick, sync_rtt) && early_k1 && length == 18100) {
++          // Msg3 slot 8 -> Msg4 slot 15 six frames later -> PUCCH slot 19.
++          // Do NOT wait for RAR completion and USB control-thread wakeup.
++          // This only books RX. The decoder still requires the matching tick,
++          // real Msg3 CRC and real PUCCH samples.
++          dispatch(grant_tick + 13 * period, false, sync_us, sync_tick, sync_rtt, true);
++        }
++      }
+     }
+   }
+   bool dispatch(int64_t t, bool grant, int64_t sync_us, int64_t sync_tick, int64_t sync_rtt, bool feedback = false) {
+@@ -215,20 +227,33 @@ class B210RxWindows {
+     const int end = grant ? skip + 8704 : skip && bounded() ? length - 7680 + 7168 : length;
+     cmd.num_samps = end - skip + 2 * guard;
+     cmd.time_spec = uhd::time_spec_t::from_ticks(t + skip - guard, rate);
++    const int64_t hw_start = t + skip - guard;
++    const int64_t before = feedback ? hardware_now() : 0;
++    if (feedback && hw_start - before < rate / 1000) {
++      fprintf(stderr,"MSG4_RX_LATE window=%lld lead_us=%.0f\n",(long long)t,(hw_start-before)*1e6/rate);
++      return false;
++    }
+     rx->issue_stream_cmd(cmd);
++    if (feedback) {
++      const auto after = hardware_now();
++      fprintf(stderr,"MSG4_RX_CMD window=%lld lead_us=%.0f remaining_us=%.0f\n",
++              (long long)t,(hw_start-before)*1e6/rate,(hw_start-after)*1e6/rate);
++    }
+     if (grant) fprintf(stderr, "GRANT_CMD start=%lld nsamp=%d lead_us=%.0f\n", (long long)t, end-skip, (t-hardware_now())*1e6/rate);
+     newest_issued.store(t);
+     {
+       std::lock_guard<std::mutex> lock(command_mutex);
+-      commands.push_back({t, skip, end, sync_us + int64_t((t + skip - sync_tick) * 1e6 / rate), us(), sync_rtt});
++      commands.push_back({t, skip, end, sync_us + int64_t((t + skip - sync_tick) * 1e6 / rate), us(), sync_rtt, feedback});
+     }
+     command_changed.notify_all();
+     return true;
+   }
+   // UHD control transactions can block on USB. Keep them off the packet drain path.
++  std::atomic<int64_t> last_feedback_req{0};
+   int64_t urgent_target = 0, urgent_publish = 0;
+   void issue_grants() {
+     pthread_setname_np(pthread_self(), "b210-msg3-cmd");
++    if (early_k1) window_priority(24);
+     while (!stopping.load()) {
+       int64_t target, published_at;
+       {
+@@ -244,7 +269,7 @@ class B210RxWindows {
+         const bool queued = dispatch(target, true, before, now, 0);
+         // A real RAR established the Msg3 capture. In the 30 kHz short-Msg4
+         // profile, the last UL slot for K1=4 is 13 five-ms periods later.
+-        if (std::getenv("OAI_B210_MSG4_K1_4") && (queued || previous == target)) {
++        if (std::getenv("OAI_B210_MSG4_K1_4") && (queued || newest_issued.load() == target)) {
+           const int64_t feedback = target + 13 * period;
+           const bool armed = dispatch(feedback,false,before,now,0,true);
+           fprintf(stderr,"MSG4_RX_ARM msg3=%lld window=%lld queued=%d\n",(long long)target,(long long)feedback,armed);
+@@ -262,6 +287,7 @@ class B210RxWindows {
+     window_priority(12);
+     int64_t sync_us = 0, sync_tick = 0, sync_rtt = 0, last_probe = 0;
+     int64_t observed_target = 0, last_issued = -1;
++    bool serving = false;
+     try {
+       while (!stopping.load()) {
+         {
+@@ -270,7 +296,19 @@ class B210RxWindows {
+           if (commands.size() >= 4 && wanted() == observed_target && !stopping.load()) continue;
+           if (stopping.load()) return;
+         }
+-        if (!last_probe || (us() - last_probe > 1000000 && wanted() == observed_target)) {
++        const bool connected = nr_b210_connected_rnti && nr_b210_connected_rnti() && nr_b210_connected_window;
++        if (serving != connected) {
++          serving = connected;
++          // Give RX setup priority over BCCH but not over the sample drain.
++          window_priority(connected ? 24 : 12);
++          if (connected && sync_us && nr_b210_sync_connected_clock)
++            nr_b210_sync_connected_clock(device_offset.load(std::memory_order_acquire));
++        }
++        // A control read can block while the RU is waiting for an UL grant.
++        // Schedule published windows before refreshing the hardware clock.
++        const auto age = us() - last_probe;
++        if (!last_probe || (wanted() == observed_target && age > (connected ? 5000000 : 1000000)
++            && (!connected || !nr_b210_connected_window(hardware_now(), hardware_now() + int64_t(rate / 10))))) {
+           const int64_t before = us();
+           const auto tick = usrp->get_time_now().to_ticks(rate);
+           last_probe = us();
+@@ -289,14 +327,22 @@ class B210RxWindows {
+         }
+         const int64_t now = sync_tick + int64_t((us() - sync_us) * rate / 1e6);
+         int64_t floor = (now / period + 2) * period;
+-        if (nr_b210_connected_rnti && nr_b210_connected_rnti() && nr_b210_connected_window) {
+-          const int64_t low = std::max(newest_issued.load(),now + int64_t(rate/1000));
+-          const int64_t window = nr_b210_connected_window(low,now + int64_t(rate/20));
++        if (connected) {
++          // RU realignment leads by 70-80 ms plus sl_ahead and K2. Only arm
++          // real scheduled windows, in time order, including a shared PUCCH.
++          const int64_t low = std::max(newest_issued.load(), now + int64_t(rate / 1000));
++          const int64_t window = nr_b210_connected_window(low, now + int64_t(rate / 10));
+           if (window) {
+-            const bool queued=dispatch(window,false,sync_us,sync_tick,sync_rtt);
++            const bool queued = dispatch(window, false, sync_us, sync_tick, sync_rtt);
++            const int64_t after = hardware_now();
+             static unsigned reports;
+-            if (reports++ < 32) fprintf(stderr,"CONNECTED_RX_ARM window=%lld lead_us=%lld queued=%d\n",(long long)window,(long long)((window-now)*1000000/rate),queued);
+-          } else std::this_thread::sleep_for(std::chrono::milliseconds(1));
++            if (reports++ < 40 || (after >= window && reports % 128 == 0))
++              fprintf(stderr, "CONNECTED_RX_ARM window=%lld lead_us=%lld remaining_us=%lld queued=%d\n",
++                      (long long)window, (long long)((window-now)*1000000/rate),
++                      (long long)((window-after)*1000000/rate), queued);
++          } else {
++            std::this_thread::sleep_for(std::chrono::milliseconds(1));
++          }
+           continue;
+         }
+         int64_t target = wanted();
+@@ -447,6 +493,10 @@ if (count == command.end) {
+         changed.notify_all();
+       if (grant_iq && !short_ready) nr_b210_precompute_msg3_fft(start,grant_iq);
+         if (command.end - command.skip == 8704) fprintf(stderr,"GRANT_DRAIN start=%lld skip=%d end=%d count=%d md=%d raw_tick=%lld first_us=%lld last_us=%lld\n",(long long)start,command.skip,command.end,count,md_error,(long long)raw_time,(long long)first_us,(long long)last_us);
++        if (command.feedback && (command.start == last_feedback_req.load() || count != command.end))
++          fprintf(stderr,"MSG4_RX_DRAIN window=%lld samples=%d want=%d md=%d issue_lead_us=%lld first_us=%lld last_us=%lld\n",
++                  (long long)start,count-command.skip,command.end-command.skip,md_error,
++                  (long long)(command.packet_due_us-command.issued_us),(long long)first_us,(long long)last_us);
+         if (++attempts == 1 || attempts % 100 == 0)
+           std::cerr << "B210 hardware RX windows=" << attempts << " complete=" << complete << " missed=" << attempts-complete << std::endl;
+       } catch (const std::exception &e) {
+@@ -482,6 +532,14 @@ public:
+     if (!msg3_rx || stride != 4 || period != 76800 || rate != 15360000) return;
+     const int64_t target = wanted();
+     if (!target || target != (tx_target + 11 * 7680) / period * period + offset) return;
++    if (early_k1) {
++      const int64_t feedback = target + 13 * period;
++      last_feedback_req.store(feedback);
++      if (newest_issued.load() == feedback) {
++        fprintf(stderr,"MSG4_RX_PREARMED msg3=%lld window=%lld\n",(long long)target,(long long)feedback);
++        return;
++      }
++    }
+     {
+       std::lock_guard<std::mutex> lock(command_mutex);
+       urgent_target = target;
+diff --git a/radio/USRP/usrp_lib.cpp b/radio/USRP/usrp_lib.cpp
+index 5ce4f5b398..ad37e94afb 100644
+--- a/radio/USRP/usrp_lib.cpp
++++ b/radio/USRP/usrp_lib.cpp
+@@ -545,7 +545,10 @@ static void trx_usrp_end(openair0_device_t *device)
+     trx_usrp_write_reset(&device->write_thread);
+ 
+   /* finish tx and rx */
+-  trx_usrp_send_end_of_burst(s);
++  // Sparse broadcast calls already close each burst. Never send a
++  // second empty burst on an active packet streamer during shutdown.
++  if (s->broadcast) s->broadcast->stop();
++  else if (s->tx_stream) trx_usrp_send_end_of_burst(s);
+   trx_usrp_finish_rx(s);
+   /* set tx_stream, rx_stream, and usrp to NULL to clear/free them */
+   s->tx_stream = NULL;

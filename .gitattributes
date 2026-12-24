@@ -1,2 +1,4 @@
 * -text
 *.bin binary
+# Unified diff context lines preserve a leading space, including empty lines.
+quad/oai/*.patch -whitespace

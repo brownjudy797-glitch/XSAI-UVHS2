@@ -1,73 +1,45 @@
-# 双核 XSAI · UVHS-2 F0 · PCIe Root Port
+# 四核 XSAI · F0 / F3 · PCIe RC
 
-## 第一次打开这个工程
+**此分支是可离线核对的工程快照。** 最新可取得的材料包括四核 Linux 设备树、OAI 源码差异（含 U10）和 U12 的上下文查询程序。完整四核 RTL、FPGA 构建目录、位流、内核镜像、Runtime 数据库和 U12 主机联测脚本未收录。不能用双核顶层替代四核顶层。
 
-[返回 AIRAN 统一入口](https://github.com/brownjudy797-glitch/XSAI_AIRAN) · [K3 与 OAI 复现教程](https://github.com/brownjudy797-glitch/XSAI_AIRAN/blob/main/tutorials/reproduction/README.md)
+[返回双核主线](https://github.com/brownjudy797-glitch/XSAI-UVHS2/tree/main) · [AIRAN 软件与硬件入口](https://github.com/brownjudy797-glitch/XSAI_AIRAN) · [实验记录](quad/evidence/README.md)
 
-这里保存 **F0 单片双核** 基线。四核 F0/F3 和后续商用 UE 联测属于独立实验。第一次阅读可以在普通电脑上完成，无需 FPGA、Vivado 或合见授权。
+## 先核对四核材料
 
 ```bash
-git clone https://github.com/brownjudy797-glitch/XSAI-UVHS2.git
+git clone --single-branch --branch codex/quad-xsai-coherent https://github.com/brownjudy797-glitch/XSAI-UVHS2.git
 cd XSAI-UVHS2
-python3 -B verify_snapshot.py
+python3 -B quad/check.py
+# Linux 上安装 dtc 和 C 编译器后，再运行设备树重编和日志回放
+python3 -B quad/check.py --native
 ```
 
-Windows 可用 `py -3 -B verify_snapshot.py`。三项测试通过后应看到 `DUAL_RC_SNAPSHOT_PASS`。校验覆盖仓库内的生成逻辑、配置和保存的摘要。上板验证仍需原站点文件，详见下方恢复说明。
+第一条检查命令只需 Python 3.8+。第二条额外比较重编的 DTB 与原始启动包中的摘要，用合成日志测试分段读取、释放、重连和已有会话。两项检查均不访问板卡或射频设备。根目录的 `verify_snapshot.py` 只验证继承的双核材料。
 
-### 顺着硬件路径读代码
+## 硬件与软件如何对应
 
-| 顺序 | 文件 | 重点 |
-|---|---|---|
-| 1 | [板级顶层](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/rtl/airan_pcie_rc_board_top.v) · [平台约束](airan_soc/profiles/linux_smp_pcie_rc_llcfix/platform) | 对照 F0 的外部接口与物理连接 |
-| 2 | [系统顶层](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/rtl/airan_pcie_rc_system_top.v) · [双核封装](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/rtl/airan_smp_pcie_rc_cpu_top.v) | 查看 CPU、DDR 和 PCIe Root Port 的连接 |
-| 3 | [控制逻辑](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/rtl/airan_smp_rc_control.v) · [测试平台](airan_soc/profiles/linux_smp_pcie_rc_llcfix/tests/tb_smp_rc_control.sv) | 跟踪双核复位、启动地址和中断 |
-| 4 | [设备树](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/boot/airan.dts) · [内核配置](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/linux/.config) | 对照 hart、PCIe 和 xHCI 的软件配置 |
-| 5 | [板端记录](evidence/board-results.txt) · [时序结果](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/routed_signoff.json) | 区分离线校验、上板启动与 RFsim 验证 |
-
-调整封装前先看 [RTL 生成脚本](airan_soc/profiles/linux_smp_pcie_rc_llcfix/fpga/prepare_rtl.py)。直接改生成文件会在下次生成时被覆盖。需要对照冻结版本时查 [dual-rc-20261215](https://github.com/brownjudy797-glitch/XSAI-UVHS2/tree/dual-rc-20261215)，首次校验建议用当前主分支。
-
-2026-12-15 冻结的双核工程。恢复基线时认准 `linux_smp_pcie_rc_llcfix` 和下方 PDI 摘要。四核实验与优化版 OAI 独立维护。
-
-| 项目 | 核查结果 |
+| 模块 | 配置和阅读入口 |
 |---|---|
-| CPU | MinimalMatrixConfig，2 个 hart，CPU 50 MHz，RTC 1 MHz，珠江一致性互联 |
-| 平台 | F0，GPIO APCP3–5，DDR4 APCP21–23。RC 约束使用 HGCP11 的 4 条 lane |
-| 设备路径 | 香山 Linux → PCIe Root Port → xHCI 扩展卡 → USB 3.0 → B210。General Bus 用于管理和 PPP |
-| 布线后时序 | WNS +0.017 ns，WHS +0.010 ns，WPWS 0.000 ns，三类失败端点均为 0。原报告保留 ELF 映射告警标记 |
-| 启动 | Linux 6.6，两核上线，UHD 识别 B210，寄存器回环通过 |
-| 软件验证 | RFsim 双向 IP、SA 注册、PDU 会话和核心网 UDP 测试通过。未据此认定真实空口或持续 IQ 吞吐达标 |
+| CPU | XSAI MinimalMatrixConfig，F0 与 F3 各两个 hart。[设备树](quad/boot/airan.dts) 声明每核 50 MHz，时基 1 MHz，启用 RVV。频率字段不能代替最终时序报告。 |
+| DDR | 这套配置使用 F0 DDR，Linux 声明从 `0x80000000` 开始的 14 GiB。F3 访问同一内存。 |
+| PCIe | F0 Root Port → xHCI 扩展卡 → USB 3.0 → B210。设备树中 QDMA 主桥声明 `dma-coherent`，DMA 窗口为 `0xa4000000–0xa7ffffff`。该属性依赖配套硬件，不可直接套到旧非一致性镜像。 |
+| OAI | [四核补丁](quad/oai/quad.patch) 包括调度、接收路径、HARQ 反馈、U10 功控保护及 RU 退出顺序。 |
+| UE | [U12 查询程序](quad/ue/ctx.c) 读取单 UE 的 `gnb.log`，保存扫描位置到 `ctx.state`。每轮需独立目录。只判断旧上下文释放，不能证明新会话已建立。 |
 
-## 离线复核
+## 在 OAI 基线上检查补丁
 
-在仓库根目录用 Python 3.8 或更高版本运行。脚本仅使用标准库，临时目录内重新生成并逐字节比较五个顶层文件，校验五个 LLC 模板、配置和摘要，最后执行三项启动二进制解释器测试。
-
-```bash
-python3 -B verify_snapshot.py
-```
-
-若有 Verilator 5.032，可在 Linux 下额外运行复位、启动地址和中断测试。
+从本仓库根目录运行，确保新建目录不存在。上游仓库可能需要另行授权。
 
 ```bash
-cd airan_soc
-p=profiles/linux_smp_pcie_rc_llcfix
-out=$(mktemp -d)
-verilator --binary --timing -j 2 -Wno-fatal --top-module tb_smp_control --Mdir "$out/obj" \
-  rtl/airan_control.v "$p/build/rtl/airan_smp_rc_control.v" "$p/tests/tb_smp_rc_control.sv"
-"$out/obj/Vtb_smp_control"
+patch="$PWD/quad/oai/quad.patch"
+git clone --branch low-performance-fpga https://github.com/user577172/oai.git ../oai-quad
+cd ../oai-quad
+git switch --detach c1c0508849668fb94894fb79ad150864026e68fb
+git apply --check "$patch" && git apply "$patch"
 ```
 
-## 找回原始版本
+补丁合并了编译机可取得的 OAI 工作树差异与分阶段构建选用的候选源文件。已核对补丁适用的基线，未从该补丁完整重建 gNB。实验二进制的摘要仅供比对。运行环境、SIM 数据、登录凭据和第三方工具授权不随仓库分发。
 
-- [双核顶层、约束、软件与测试](airan_soc/profiles/linux_smp_pcie_rc_llcfix) 保留原站点目录结构。部分 Tcl 和文件清单依赖原机绝对路径。生成请求里的候选状态属于生成时元数据，实际验证见[时序报告](airan_soc/profiles/linux_smp_pcie_rc_llcfix/build/routed_signoff.json)、[离线检查](evidence/build-checked.txt)和[上板摘录](evidence/board-results.txt)。
-- [生成器和内核](generator) 含提交号、子模块版本和本地差异。CPU 使用 [XSAI](https://github.com/OpenXiangShan/XSAI) 与 [双核生成参数](airan_soc/experiments/runs/bringup-2c/b8716ef9bda8e77c/generation-request.json)。保留 LLC 延迟读时钟修复及原始文件摘要。仓库里的 648 字节 boot-smp.bin 只用于离线单测。
-- PDI SHA-256 为 `96fb222d3d88f438a89e12b1e8e60855b8ed7708344bbd68525fc1b4483242f1`。PDI、运行数据库、生成的 CPU RTL、DCP、内核、完整启动包和站点配置保存在原机受限快照中。GitHub 保存[关键文件摘要](evidence/site-files.sha256)，不包含许可、私钥、SIM 配置或完整构建环境。
-- 在原机快照根目录执行下面的只读检查。第一行核对清单身份，第二行检查快照内容。若需恢复，先在隔离目录核对符号链接和绝对路径，再在具有原工具、IP 和授权的环境下使用 `tools/verify_release.py` 复核。没有进行从零重建或重新下载测试。
+## 版本边界
 
-```bash
-sha256sum -c manifest.sha256
-sha256sum --quiet -c files.sha256
-```
-
-## 后续实验
-
-见[复数计算与多核研究记录](docs/XSAI-5G-ISA-20261215.md)。[low-performance-fpga](https://github.com/user577172/oai/tree/low-performance-fpga) 是后续实时性对照候选。先在独立目录对比相同参数下的处理时延和超期次数，保留双核已验证版本。射频测试另行安排。
+四核材料集中在 [quad](quad)。[双核说明](DUAL.md) 与原目录供对照。四核分支未修改双核标签，也未把短时 UDP 通信记为持续稳定通过。
