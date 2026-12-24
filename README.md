@@ -1,5 +1,7 @@
 # 双核 XSAI · UVHS-2 F0 · PCIe Root Port
 
+[查看四核 F0/F3 独立分支](https://github.com/brownjudy797-glitch/XSAI-UVHS2/tree/codex/quad-xsai-coherent) · [双核冻结标签](https://github.com/brownjudy797-glitch/XSAI-UVHS2/tree/dual-rc-20261215)
+
 ## 第一次打开这个工程
 
 [返回 AIRAN 统一入口](https://github.com/brownjudy797-glitch/XSAI_AIRAN) · [K3 与 OAI 复现教程](https://github.com/brownjudy797-glitch/XSAI_AIRAN/blob/main/tutorials/reproduction/README.md)
